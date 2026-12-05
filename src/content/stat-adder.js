@@ -151,8 +151,14 @@
     const choose = async (id, option) => {
       const index = group.filters.findIndex((f) => f && f.id === id)
       const filter = group.filters[index]
-      const options = filter && filter.option && Array.isArray(filter.option.options) ? filter.option.options : []
-      if (!options.some((o) => o && o.id === option)) return
+      if (!filter) return
+      // 꺼진 기타 그룹의 값은 검색에 적용되지 않는다. 다른 조건까지 함께 켜지 않는다.
+      if (group.state?.disabled) {
+        if (option === null) done.push(id)
+        return
+      }
+      const options = filter.option?.options
+      if (!Array.isArray(options) || !options.some((o) => o && o.id === option)) return
       const current = () => group.state?.filters?.[id]?.option
       const matches = (value) => option === null ? value == null || value === 'true' : value === option
       const now = current()
@@ -166,6 +172,7 @@
       if (matches(current())) done.push(id)
     }
     if (typeof wanted.mutated === 'string') await choose('mutated', wanted.mutated)
+    else if (wanted.relaxMutated === true) await choose('mutated', null)
     if (wanted.corrupted === 'true') await choose('corrupted', 'true')
     else if (wanted.relaxCorrupted === true) await choose('corrupted', null)
     return done

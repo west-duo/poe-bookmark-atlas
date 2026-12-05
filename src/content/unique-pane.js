@@ -41,6 +41,11 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   const availableTable = game === 'poe2' && Array.isArray(table?.u)
     ? { u: table.u.filter((e) => !isPendingWeapon(e.c, game)) } : table
   const W = mutationWords(game) // 바알 함양(PoE2) · 삿된(PoE1)
+  const corruptionCache = new WeakMap()
+  function corruptionLines(entry) {
+    if (!corruptionCache.has(entry)) corruptionCache.set(entry, corruptionForUnique(entry) ?? [])
+    return corruptionCache.get(entry)
+  }
   const root = el(doc, 'div', 'ba-uq')
   const listEl = el(doc, 'div', 'ba-uq-list')
   listEl.setAttribute('role', 'listbox')
@@ -65,7 +70,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   function setQuery(nextTerm, nextCls) {
     term = nextTerm ?? ''
     cls = nextCls ?? null
-    shown = findUniques(availableTable, term, cls, W.short)
+    shown = findUniques(availableTable, term, cls, W.short, corruptionForUnique && corruptionLines)
     // 고른 고유가 목록에 남아 있으면 그대로, 아니면 첫 항목을 보인다(검색 중 오른쪽이 비지 않게)
     if (!active || !shown.includes(active)) active = shown.find((e) => pickedUnique && uniqueKey(e) === pickedUnique) ?? shown[0] ?? null
     renderList()
@@ -121,7 +126,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     cols.setAttribute('aria-hidden', 'true')
     cols.append(el(doc, 'span', null, ''), el(doc, 'span', null, '속성'), el(doc, 'span', null, '최소'), el(doc, 'span', null, '최대'), el(doc, 'span', null, '역할'))
     detail.appendChild(cols)
-    const corruption = corruptionForUnique?.(e)
+    const corruption = corruptionForUnique && corruptionLines(e)
     if (corruption?.length) {
       const card = createAffixBand(doc, {
         pool: 'corrupted', label: '타락 속성', meta: `${corruption.length}개`, startOpen: corruptionOpen,

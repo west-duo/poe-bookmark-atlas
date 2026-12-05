@@ -34,7 +34,12 @@ export function uniqueCorruptionLines(entry, { affixes, statMap, ilvlMax = null 
 /** 필수 타락은 타락 매물로 좁힌다. 후보는 같은 개수 그룹에 다른 조건도 들어갈 수 있다. */
 export function uniqueMiscFilters(items) {
   const misc = {}
-  if (items.some((item) => item.mutated)) misc.mutated = 'true'
+  if (items.some((item) => item.mutated)) {
+    const needsMutation = items.some((item) => item.mutated && item.role !== 'or')
+      || !items.some((item) => !item.mutated && item.role === 'or')
+    if (needsMutation) misc.mutated = 'true'
+    else misc.relaxMutated = true
+  }
   if (items.some((item) => item.corrupted && item.role === 'and')) misc.corrupted = 'true'
   else if (items.some((item) => item.corrupted)) misc.relaxCorrupted = true
   return Object.keys(misc).length ? misc : null
@@ -120,16 +125,21 @@ const byName = (a, b) => a.n.localeCompare(b.n, 'ko')
  * @param {string} term
  * @param {string|null} cls
  * @param {string} [mutationWord] 변이 속성이 있는 고유에 맞는 검색 조각(mutationWords(game).short)
+ * @param {(entry:object)=>object[]} [corruptionForUnique] 같은 베이스·레벨에서 화면에 표시할 타락 줄
  * @returns {Array<object>} 표 항목
  */
-export function findUniques(table, term, cls, mutationWord = '함양') {
+export function findUniques(table, term, cls, mutationWord = '함양', corruptionForUnique) {
   const all = Array.isArray(table?.u) ? table.u : []
   const parts = String(term ?? '').toLowerCase().split(/\s+/).map((p) => p.replace(/^~+/, '')).filter(Boolean)
   if (!parts.length) return all.filter((e) => cls && e.c === cls).sort(byName)
   const hits = all.filter((e) => {
     // was — 매물 관찰로 무작위 풀이 된 줄의 원래 문구(「시작 지점」 · 「칼구르」로도 찾게)
     const hay = norm([e.n, e.b, ...LINE_KINDS.flatMap((k) => (e[k] ?? []).flatMap((l) => [l.t, l.was ?? ''])), e.m?.length ? mutationWord : ''].join(' '))
-    return parts.every((p) => hay.includes(norm(p)))
+    const missing = parts.filter((p) => !hay.includes(p))
+    if (!missing.length) return true
+    if (!corruptionForUnique) return false
+    const corruption = norm(corruptionForUnique(e).map((line) => line.t).join(' '))
+    return missing.every((p) => corruption.includes(p))
   })
   const nameHit = (e) => parts.every((p) => norm(e.n).includes(norm(p)))
   return hits.sort((a, b) => (b.c === cls) - (a.c === cls) || nameHit(b) - nameHit(a) || byName(a, b))
