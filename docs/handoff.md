@@ -7,6 +7,14 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## PoE1 팅크 부위를 속성 목록에 싣는다 (2026-12-05, 미릴리즈)
+
+- `SKIP_FILES_BY_GAME.poe1` 에서 `Tincture.json` 을 빼고 v2026.12.05 판으로 PoE1 표를 다시 만들었다 — `statTiers`·`statAffixes` 는 **`Tincture` 키 추가뿐**(접두 3·접미 12, 다른 키 변화 0).
+- 접사 한도 `affixLimitOf('Tincture') = 1` — 팅크는 플라스크처럼 일반·마법(·고유)만 나와 접두·접미 1개씩(게임 규칙, 데이터에 희귀도 한도 필드는 없다).
+- 장비창: 플라스크 칸에 장착하므로 `DOLL_LAYOUT.flask` 끝에 두고 새 아이콘(가는 약병). PoE1 묶음 이름은 팅크가 있을 때만 「플라스크 · 팅크」.
+- 거래소 유형: 카카오 `/api/trade/data/filters` 에 `tincture`(「모든 팅크」) 가 있어 `POE1_MOD_FILE_BY_CATEGORY` 에 이었다 — 칸 이름도 거래소 표기 그대로 「모든 팅크」. pobBaseMap 클래스 `Tinctures` 도 이었다.
+- 확인: 하네스(`affix.html?game=poe1&class=Tincture`)로 화면 전·후. ⏳ 로그인 거래소에서 팅크 유형 검색에 넣기는 사람 확인.
+
 ## poe-game-data v2026.12.05 로 lock 갱신 — 모드 풀 기록 분리 형식 대응 (2026-12-05, 미릴리즈)
 
 - 잠금 v2026.11.17.1 → **v2026.12.05**(poe-game-data `41d9ff43`, 아이콘 매니페스트 해시도 그 판 값). 일괄 도구가 `manualBump` 로 건너뛰는 소비처라 손으로 올렸다.

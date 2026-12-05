@@ -52,6 +52,8 @@ const ICON = {
   LifeFlask: 'M10 3h4v5l4 5v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6l4-5zM7 15h10',
   ManaFlask: 'M9 3h6v4l3 3v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9l3-3zM6 14h12',
   UtilityFlask: 'M12 3v4M12 19a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9 13h6',
+  // 팅크 — 마개 달린 가는 약병
+  Tincture: 'M10 3h4M11 3v4l-3 4v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-8l-3-4V3M8 15h8',
   TowerAugmentation: 'M7 3h10l2 4v14H5V7zM5 7h14M9 11h6M9 15h4',
 }
 /** 업데이트 노트 목업도 같은 그림을 쓴다 — 그림이 바뀌어도 노트가 따로 낡지 않게. */
@@ -80,7 +82,8 @@ export const DOLL_LAYOUT = {
     { cls: 'Body_Armour', area: 'body' }, { cls: 'Ring', area: 'ring', kind: 'jewellery' },
     { cls: 'Gloves', area: 'gloves' }, { cls: 'Belt', area: 'belt', kind: 'jewellery' }, { cls: 'Boots', area: 'boots' },
   ],
-  flask: ['LifeFlask', 'ManaFlask', 'HybridFlask', 'UtilityFlask'],
+  // 팅크(PoE1)는 플라스크 칸에 장착하므로 같은 묶음에 둔다
+  flask: ['LifeFlask', 'ManaFlask', 'HybridFlask', 'UtilityFlask', 'Tincture'],
   jewel: ['Jewel', 'AbyssJewel', 'ClusterJewel'],
   // 기타 — 유물 뒤에 이 배치에 없는 새 유형이 붙는다
   other: ['Relic', 'TowerAugmentation'],
@@ -208,7 +211,9 @@ export function buildTypeDoll(doc, classes, { onPick, game = 'poe2' }) {
     center.appendChild(armour)
   }
   const offhand = group('offhand', '보조', DOLL_LAYOUT.offhand)
-  const flask = group('flask', game === 'poe1' ? '플라스크' : '플라스크 · 호신부', DOLL_LAYOUT.flask)
+  // PoE1 묶음 이름은 팅크가 있을 때만 「· 팅크」 를 붙인다(옛 표·팅크 없는 목록은 「플라스크」)
+  const poe1Flask = classes.some((c) => c.cls === 'Tincture') ? '플라스크 · 팅크' : '플라스크'
+  const flask = group('flask', game === 'poe1' ? poe1Flask : '플라스크 · 호신부', DOLL_LAYOUT.flask)
   const jewel = group('jewel', '주얼', DOLL_LAYOUT.jewel)
   const leftovers = classes.map((c) => c.cls).filter((cls) => !placed.has(cls) && !DOLL_LAYOUT.other.includes(cls))
   const other = group('other', '기타', [...DOLL_LAYOUT.other, ...leftovers])

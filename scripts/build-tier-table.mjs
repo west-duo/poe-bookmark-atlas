@@ -32,9 +32,8 @@ const GROUP_BY_CLASS = { Relic: SANCTUM_GROUP }
 const SKIP_FILES = new Set(['Map.json'])
 // 게임별로 더 뺄 파일 — 낚싯대는 속성 목록에 둘 까닭이 없다(사용자 결정 2026-11-16).
 // (PoE1 주얼 두 파일은 v2026.11.15 까지 아틀라스 속성이 들어 있어 뺐다 — v2026.11.16 에서 추출기 도메인 번호가 고쳐져 되살렸다)
-// 팅크는 v2026.12.05 판에 새로 생긴 부위 파일이다 — 넣으면 장비창 「기타」 칸에 뜨는데 접사 한도(affixLimitOf)가 3 으로 잡히는 등
-// 화면 쪽 처리가 없어 기능으로 받기 전까지 뺀다(2026-12-05 판 올림).
-const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json', 'Tincture.json']) }
+// (팅크는 v2026.12.05 판에 새로 생겨 잠시 뺐다가 같은 날 화면 처리 — 접사 한도 1·플라스크 묶음 — 와 함께 되살렸다)
+const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json']) }
 // 거래소 한국어 목록이 로컬 능력치에 붙이는 표시(영문 「(Local)」)
 export { LOCAL_MARK } // 정본은 src/lib/modLineMatch.js
 

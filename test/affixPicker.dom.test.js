@@ -488,7 +488,7 @@ describe('openAffixPopover', () => {
     })
 
     it('affixLimitOf', () => {
-      expect([affixLimitOf('Jewel'), affixLimitOf('LifeFlask'), affixLimitOf('ManaFlask'), affixLimitOf('UtilityFlask'), affixLimitOf('Body_Armour'), affixLimitOf(null)]).toEqual([2, 1, 1, 1, 3, 3])
+      expect([affixLimitOf('Jewel'), affixLimitOf('LifeFlask'), affixLimitOf('ManaFlask'), affixLimitOf('UtilityFlask'), affixLimitOf('Tincture'), affixLimitOf('Body_Armour'), affixLimitOf(null)]).toEqual([2, 1, 1, 1, 1, 3, 3])
     })
   })
 
@@ -631,6 +631,10 @@ describe('openAffixPopover', () => {
         .toEqual([['Bow', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword'], ['Wand', 'Rune_Dagger']])
       expect(areaOf(el, 'HybridFlask')).toEqual(['is-flask'])
       expect(el.querySelector('.is-flask .ba-affix-doll-chip').textContent).toBe('플라스크')
+      // 팅크가 있으면 플라스크 묶음에 들어가고 묶음 이름에 붙는다
+      const withTincture = open({ classes: [...poe1, { cls: 'Tincture', label: '모든 팅크' }], currentClass: null, listForClass: () => list, game: 'poe1' }).el
+      expect(areaOf(withTincture, 'Tincture')).toEqual(['is-flask'])
+      expect(withTincture.querySelector('.is-flask .ba-affix-doll-chip').textContent).toBe('플라스크 · 팅크')
       // 칸 이름은 「기본 」 을 떼고 한 줄로, 원래 이름은 툴팁에 남긴다
       const sword = el.querySelector('.ba-affix-slot[data-cls="One_Hand_Sword"]')
       expect([sword.textContent, sword.title]).toEqual(['한손 검', '기본 한손 검'])
