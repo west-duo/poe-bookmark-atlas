@@ -13,6 +13,7 @@ import { buildTypeDoll } from './affix-type-doll.js'
 import { createUniquePane } from './unique-pane.js'
 import { createAffixBand, el } from './affix-picker-dom.js'
 import { mutationWords } from '../lib/mutationWords.js'
+import { uniqueMiscFilters } from '../lib/uniqueList.js'
 
 export const AFFIX_BTN_CLASS = 'ba-affix-btn'
 export const AFFIX_POP_CLASS = 'ba-affix-pop'
@@ -552,15 +553,16 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     const n = must + or
     const parts = []
     const mut = lines((p) => p.mutated)
+    const requiresMutation = uniqueMiscFilters(items)?.mutated === 'true'
     // 줄을 고르지 않았어도 보고 있는 고유 하나는 이름만 넣을 수 있다
     const only = sel ? null : uniquePane?.current() ?? null
     const unique = sel?.unique ?? only
     if (unique) parts.push({ kind: 'unique', text: unique.n, tip: `${unique.n} · ${unique.b}\n넣으면 아이템 검색칸·유형·희귀도(고유)도 이 아이템에 맞춰요` })
     if (must) parts.push({ kind: 'and', text: `필수 ${must}`, tip: `필수 ${must}개가 모두 붙은 매물을 찾아요` })
     if (or) parts.push({ kind: 'or', text: `후보 ${or}`, tip: `후보 ${or}개 중 하나 이상 붙은 매물을 찾아요` })
-    if (mut) parts.push({ kind: 'mutated', text: `${MW.short} ${mut}`, tip: `기타 필터 「${MW.filter}: 예」도 함께 켜요` })
+    if (mut) parts.push({ kind: 'mutated', text: `${MW.short} ${mut}`, tip: requiresMutation ? `기타 필터 「${MW.filter}: 예」도 함께 켜요` : `${MW.short} 속성을 후보에 포함해요` })
     paintSummary(n, parts)
-    paintHint(n, mut > 0)
+    paintHint(n, requiresMutation)
     addBtn.textContent = n ? `${n}개 넣기` : only ? '이 고유만 넣기' : '넣기'
     addBtn.disabled = n === 0 && !only
     clearBtn.hidden = n === 0

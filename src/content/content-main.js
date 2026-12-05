@@ -1623,10 +1623,12 @@ function addResultMessage(res, label) {
   if (res?.misc?.mutated) {
     const misced = Array.isArray(res?.misced) ? res.misced : []
     const f = mutationWords(game).filter // PoE2 「함양된 바알 고유」 · PoE1 「삿된 아이템」
-    parts.push(misced.includes('mutated') ? `기타 필터 「${f}: 예」도 켰어요.` : `기타 필터 「${f}」는 켜지 못했어요 — 기타 필터에서 「예」로 직접 골라 주세요.`)
+    parts.push(misced.includes('mutated') ? `기타 필터 「${f}: 예」도 켰어요.` : `기타 필터를 켠 뒤 「${f}」를 「예」로 맞춰 주세요.`)
+  } else if (res?.misc?.relaxMutated && !res.misced?.includes('mutated')) {
+    parts.push(`후보를 찾으려면 기타 필터의 「${mutationWords(game).filter}」를 「모두」 또는 「예」로 맞춰 주세요.`)
   }
   if (res?.misc?.corrupted) {
-    parts.push(res.misced?.includes('corrupted') ? '기타 필터 「타락」을 「예」로 맞췄어요.' : '기타 필터에서 「타락」을 「예」로 골라 주세요.')
+    parts.push(res.misced?.includes('corrupted') ? '기타 필터 「타락」을 「예」로 맞췄어요.' : '기타 필터를 켠 뒤 「타락」을 「예」로 맞춰 주세요.')
   } else if (res?.misc?.relaxCorrupted && !res.misced?.includes('corrupted')) {
     parts.push('타락 후보를 찾으려면 기타 필터의 「타락」을 「모두」 또는 「예」로 맞춰 주세요.')
   }

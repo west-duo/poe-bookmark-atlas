@@ -151,6 +151,20 @@ describe('stat-adder — 고유 아이템 기타 필터', () => {
     expect(calls).toEqual([['corrupted', { option: null }]])
   })
 
+  it('함양과 타락을 섞어 후보로 넣으면 각각의 제외 조건만 푼다', async () => {
+    const { calls } = miscGroup('false')
+    expect((await apply({ relaxMutated: true, relaxCorrupted: true })).misced).toEqual(['mutated', 'corrupted'])
+    expect(calls).toEqual([['mutated', { option: null }], ['corrupted', { option: null }]])
+  })
+
+  it('꺼진 기타 필터는 다른 조건을 되살리거나 필수 타락이 적용됐다고 안내하지 않는다', async () => {
+    const { state, calls } = miscGroup('true')
+    state.disabled = true
+    expect((await apply({ corrupted: 'true', relaxMutated: true })).misced).toEqual(['mutated'])
+    expect(state.disabled).toBe(true)
+    expect(calls).toEqual([])
+  })
+
   it.each(['true', undefined])('타락이 후보이고 현재 선택이 %s면 유지한다', async (current) => {
     const { calls } = miscGroup(current)
     expect((await apply({ relaxCorrupted: true })).misced).toEqual(['corrupted'])

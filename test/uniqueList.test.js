@@ -13,6 +13,14 @@ it('필수 타락만 타락 매물로 제한하고 후보 타락은 기존 제�
   expect(uniqueMiscFilters([{ role: 'and' }])).toBeNull()
 })
 
+it('타락과 함양을 같은 후보 그룹에 넣으면 어느 쪽만 붙어도 찾는다', () => {
+  const mutation = { mutated: true, role: 'or' }
+  const corruption = { corrupted: true, role: 'or' }
+  expect(uniqueMiscFilters([mutation, corruption])).toEqual({ relaxMutated: true, relaxCorrupted: true })
+  expect(uniqueMiscFilters([{ ...mutation, role: 'or:alt1' }, corruption])).toEqual({ mutated: 'true', relaxCorrupted: true })
+  expect(uniqueMiscFilters([mutation, { role: 'and' }])).toEqual({ mutated: 'true' })
+})
+
 it('고유 장화의 방어 타락은 베이스 태그에 맞고 현재 거래소에 있는 조건만 보여 준다', () => {
   const armour = 'enchant.stat_1062208444'
   const shield = 'enchant.stat_4015621042'
@@ -30,6 +38,9 @@ it('고유 주얼의 숫자 없는 타락 면역도 체크할 수 있는 거래�
   const lines = uniqueCorruptionLines(jewel, { affixes, statMap: { [id]: text } })
   expect(lines).toEqual([{ id, t: text, v: null, valued: false }])
   expect(lineState(lines[0], 'corrupted')).toBe('ok')
+  const candidates = (entry) => uniqueCorruptionLines(entry, { affixes, statMap: { [id]: text } })
+  expect(findUniques(table, '장대한 파장 루비 타락한 피', null, '함양', candidates)).toEqual([jewel])
+  expect(findUniques(table, '시신걸음 타락한 피', null, '함양', candidates)).toEqual([])
 })
 
 describe('lineState — 고를 수 있는 줄', () => {
