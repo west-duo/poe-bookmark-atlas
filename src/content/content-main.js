@@ -24,7 +24,7 @@ import { attachTierChips, rowStatText } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
 import { readLiveTypeFilters } from './typeFilterDom.js'
 import { applyLiveTypeFilters, holdWhileAmbiguous } from '../lib/liveTypeFilters.js'
-import { classFromQuery, classTables } from '../lib/itemClass.js'
+import { affixClassChoices, classFromQuery, classTables, isPendingWeapon } from '../lib/itemClass.js'
 import { normalizeTradeText } from '../lib/statTextNorm.js'
 import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowTitles, AFFIX_CHIP_ICON } from './affix-picker.js'
 import { affixListFor, basesFor } from '../lib/affixList.js'
@@ -543,7 +543,7 @@ function pobEnsureStyle() {
     font: 600 11.5px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #cfc8e6; background: rgba(255,255,255,0.08); transition: background .15s ease, color .15s ease; }
   /* 양옆 열을 1fr 로 같게 두어 가운데 인형(방어구)이 창 한가운데에 온다 — 무기 영역(3열)이 보조 영역(2열)보다 넓어 치우쳤었다(2026-09-16). */
   .ba-affix-doll-body { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "weapon center offhand" "bottom bottom bottom";
-    align-items: start; gap: 10px 16px; padding: 2px 14px 14px; }
+    align-items: start; gap: 10px 16px; padding: 2px 14px 14px; max-height: 48vh; overflow-y: auto; }
   .ba-affix-doll-body[hidden] { display: none; }
   .ba-affix-doll-area { padding: 8px; border-radius: 10px; background: rgba(0,0,0,0.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); }
   .ba-affix-doll-area.is-weapon { grid-area: weapon; justify-self: center; align-self: stretch; }
@@ -604,12 +604,27 @@ function pobEnsureStyle() {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .ba-affix-slot svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: hover) and (pointer: fine) {
-    .ba-affix-slot:hover { background: rgba(167,139,250,0.12) !important; box-shadow: inset 0 0 0 1px rgba(167,139,250,0.5); color: #fff !important; }
+    .ba-affix-slot:where(:enabled):hover { background: rgba(167,139,250,0.12) !important; box-shadow: inset 0 0 0 1px rgba(167,139,250,0.5); color: #fff !important; }
   }
-  .ba-affix-slot:active { transform: scale(0.97); }
+  .ba-affix-slot:where(:enabled):active { transform: scale(0.97); }
+  .ba-affix-slot:disabled { cursor: default; gap: 2px; opacity: 1; color: #b7b1c8 !important; background: transparent !important;
+    box-shadow: none; border: 1px dashed rgba(183,177,200,0.35) !important; }
+  .ba-affix-slot:disabled svg { width: 16px; height: 16px; }
+  .ba-affix-slot:disabled small { font: 600 10px/1.2 system-ui, sans-serif; color: #d4bfa6; }
   .ba-affix-slot.is-on { background: rgba(167,139,250,0.26) !important; box-shadow: inset 0 0 0 1.5px rgba(196,181,253,0.85); color: #fff !important; }
   .ba-affix-slot:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
   @media (prefers-reduced-motion: reduce) { .ba-affix-slot:active { transform: none; } }
+  /* 좁은 창에서는 장비 영역을 다음 줄에 놓고, 장비창 안에서 스크롤해 네 준비중 칸까지 읽을 수 있게 한다. */
+  @media (max-width: 940px) {
+    .ba-affix-doll-body { grid-template-columns: auto auto; grid-template-areas: "weapon center" "offhand center" "bottom bottom";
+      justify-content: center; }
+    .ba-affix-pop .ba-affix-head { flex-wrap: wrap; gap: 6px 10px; }
+    .ba-affix-titles { flex-basis: 100%; }
+    .ba-affix-mode-btn, .ba-affix-tab { white-space: nowrap; }
+  }
+  @media (max-width: 680px) {
+    .ba-affix-doll-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "weapon" "center" "offhand" "bottom"; padding-inline: 8px; max-height: 38vh; }
+  }
   /* 베이스 칩 — 유형 칩 한 단 아래(주얼의 루비·에메랄드 …). 유형 칩보다 작고 시안 계열로 갈라 「유형 안의 선택」임을 보인다. */
   .ba-affix-bases { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: -2px 18px 10px; padding: 7px 8px; border-radius: 10px;
     background: rgba(92,195,242,0.06); box-shadow: inset 0 0 0 1px rgba(92,195,242,0.18); }
@@ -1268,7 +1283,7 @@ let tierBaseMap = null
 let tierBaseMapLoading = null
 function tierItemClass(query) {
   const cls = classFromQuery(query, tierBaseMap, game)
-  if (cls) return cls
+  if (cls) return isPendingWeapon(cls, game) ? null : cls
   // 이름은 있는데 이름표가 아직 없다 → 그때 한 번 불러온다. 이번 회차는 부위 미상으로 두고
   // 다음 화면 감시에서 판정한다(statMap 을 기다리는 방식과 같다).
   // 실패하면 재시도하지 않는다 — 페이지를 새로 열면 복구된다. 매 회차 재시도는 낭비다.
@@ -1491,7 +1506,7 @@ async function openAffixesFor(group, btn) {
     title: label,
     subtitle: ilvlMax != null ? `아이템 레벨 ${ilvlMax} 이하 기준` : '아이템 레벨 상한 없음',
     list: listForClass(itemClass),
-    classes: affixClassChoices(),
+    classes: affixClassChoices(filterMap.options?.category, affixTable, game),
     currentClass: itemClass,
     listForClass,
     basesForClass: (cls) => basesFor(affixTable, cls),
@@ -1520,31 +1535,6 @@ async function openAffixesFor(group, btn) {
       panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, orMin: { or: 1 }, misc, item }, label))
     },
   })
-}
-
-/**
- * 속성 목록 위쪽 유형 칩 — 표에 목록이 있는 유형만, 거래소 유형 드롭다운 순서·이름 그대로.
- * 이름은 거래소가 준 표시 텍스트라 번역하지 않는다(전역 §30). 필터 목록이 아직 없으면 칩을 띄우지 않는다.
- */
-function affixClassChoices() {
-  const out = []
-  const seen = new Set()
-  const { classByCategory, unreleased } = classTables(game)
-  for (const [categoryId, text] of Object.entries(filterMap.options?.category ?? {})) {
-    const cls = classByCategory[categoryId]
-    if (!cls || seen.has(cls) || !affixTable?.[cls] || unreleased.has(cls)) continue
-    seen.add(cls)
-    out.push({ cls, label: text })
-  }
-  // 거래소 유형 드롭다운에 하나만 고르는 항목이 없는 부위(PoE1 플라스크 넷) — 이름은 빌드가 실은 게임 표기(n)다(§30)
-  if (Object.keys(filterMap.options?.category ?? {}).length) {
-    for (const [cls, entry] of Object.entries(affixTable ?? {})) {
-      if (seen.has(cls) || unreleased.has(cls) || typeof entry?.n !== 'string') continue
-      seen.add(cls)
-      out.push({ cls, label: entry.n })
-    }
-  }
-  return out
 }
 
 /**

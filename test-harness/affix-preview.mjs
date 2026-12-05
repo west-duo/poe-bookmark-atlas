@@ -9,7 +9,7 @@ import { affixListFor } from '../src/lib/affixList.js'
 import { uniqueCorruptionLines } from '../src/lib/uniqueList.js'
 import { buildStatMap } from '../src/lib/statMap.js'
 import { openAffixPopover } from '../src/content/affix-picker.js'
-import { classTables } from '../src/lib/itemClass.js'
+import { affixClassChoices, isPendingWeapon } from '../src/lib/itemClass.js'
 import poe2Affixes from '../src/lib/statAffixes.poe2.json'
 import poe2Table from '../src/lib/statTiers.poe2.json'
 import poe1Affixes from '../src/lib/statAffixes.poe1.json'
@@ -29,7 +29,8 @@ const affixes = game === 'poe1' ? poe1Affixes : poe2Affixes
 const table = game === 'poe1' ? poe1Table : poe2Table
 const uniques = game === 'poe1' ? poe1Uniques : poe2Uniques
 const api = game === 'poe1' ? 'trade' : 'trade2'
-const cls = params.get('class') || 'Amulet'
+const initialClass = params.get('class') || 'Amulet'
+const cls = isPendingWeapon(initialClass, game) ? null : initialClass
 // ?mode=unique 로 고유 모드로 연다
 const startMode = params.get('mode') === 'unique' ? 'unique' : 'normal'
 const log = document.getElementById('log')
@@ -37,13 +38,7 @@ const stats = await fetch(`/trade2-api/${api}/data/stats`).then((r) => r.json())
 // 유형 칩 — content-main affixClassChoices 와 같은 규칙(거래소 유형 이름, 없으면 표의 n)
 const filters = await fetch(`/trade2-api/${api}/data/filters`).then((r) => r.json())
 const categoryText = Object.fromEntries((filters.result ?? []).flatMap((g) => g.filters ?? []).find((f) => f.id === 'category')?.option?.options?.map((o) => [o.id, o.text]) ?? [])
-const { classByCategory, unreleased } = classTables(game)
-const classes = []
-for (const [id, text] of Object.entries(categoryText)) {
-  const c = classByCategory[id]
-  if (c && affixes[c] && !unreleased.has(c) && !classes.some((x) => x.cls === c)) classes.push({ cls: c, label: text })
-}
-for (const [c, e] of Object.entries(affixes)) if (e.n && !classes.some((x) => x.cls === c)) classes.push({ cls: c, label: e.n })
+const classes = affixClassChoices(categoryText, affixes, game)
 const statMap = buildStatMap(stats)
 const list = affixListFor({ table, affixes, itemClass: cls, statMap })
 log.textContent = `${cls}: 접두 ${list.prefix.length} · 접미 ${list.suffix.length} · 타락 ${list.corrupted.length} · 메커니즘 ${list.mechanics.map((m) => `${m.label}(${(m.items ?? []).length + m.prefix.length + m.suffix.length})`).join(', ')}`
