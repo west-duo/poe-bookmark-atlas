@@ -118,6 +118,8 @@ export const POE1_MOD_FILE_BY_CATEGORY = {
   'weapon.twosword': 'Two_Hand_Sword',
   'weapon.wand': 'Wand',
   'weapon.rod': 'FishingRod',
+  // 팅크는 거래소 유형이 「모든 팅크」 하나뿐이고 부위도 하나라 그대로 잇는다(2026-12-05 /api/trade/data/filters 실측)
+  tincture: 'Tincture',
   'armour.chest': 'Body_Armour',
   'armour.boots': 'Boots',
   'armour.gloves': 'Gloves',
@@ -165,6 +167,7 @@ export const POE1_MOD_FILE_BY_POB_CLASS = {
   'Mana Flasks': 'ManaFlask',
   'Hybrid Flasks': 'HybridFlask',
   'Utility Flasks': 'UtilityFlask',
+  'Tinctures': 'Tincture',
 }
 
 /**

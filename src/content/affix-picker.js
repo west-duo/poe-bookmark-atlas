@@ -135,7 +135,8 @@ const DEFAULT_ROLE = 'or'
  */
 export function affixLimitOf(cls) {
   if (cls === 'Jewel' || cls === 'AbyssJewel' || cls === 'ClusterJewel') return 2
-  if (cls === 'LifeFlask' || cls === 'ManaFlask' || cls === 'HybridFlask' || cls === 'UtilityFlask') return 1
+  // 팅크(PoE1)도 플라스크처럼 마법까지만 나와 접두·접미 1개씩이다
+  if (cls === 'LifeFlask' || cls === 'ManaFlask' || cls === 'HybridFlask' || cls === 'UtilityFlask' || cls === 'Tincture') return 1
   return 3
 }
 const SOURCE_LABEL = { prefix: '접두', suffix: '접미', corrupted: '타락' }
