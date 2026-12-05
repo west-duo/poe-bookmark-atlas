@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
   "repository": "west-duo/poe-game-data",
-  "tag": "v2026.11.17.1",
-  "commit": "a664b894db7170dc82dc06ac2af3f12fb99f88c7",
-  "snapshot": "v2026.11.17.1",
+  "tag": "v2026.12.05",
+  "commit": "41d9ff433d8564009915be662845a464d1689f15",
+  "snapshot": "v2026.12.05",
   "icons": {
-    "manifestSha256": "7c84ece5cb4d3db1cd9a4b7b1fd2cce6dd4ae3873fd375149b96f0952037c868",
+    "manifestSha256": "bfecfd94c5acaa8c9dae59a8bbdb9271bf2b7724a5a1702074a6b7e2121cbd47",
     "source": "local-ggpk-build",
     "distribution": "poe-loot-overlay-derived-only"
   }

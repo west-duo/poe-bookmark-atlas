@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { resolveLockedGameDataRoot } from './poe-game-data-lock.mjs'
+import { loadModRecords, readModPool } from './mod-pool.mjs'
 import { normalizeTradeText, modTextKeys, polarityFlipped } from '../src/lib/statTextNorm.js'
 import { classTables } from '../src/lib/itemClass.js'
 import { affixCategoryOf } from '../src/lib/affixCategory.js'
@@ -31,7 +32,9 @@ const GROUP_BY_CLASS = { Relic: SANCTUM_GROUP }
 const SKIP_FILES = new Set(['Map.json'])
 // 게임별로 더 뺄 파일 — 낚싯대는 속성 목록에 둘 까닭이 없다(사용자 결정 2026-11-16).
 // (PoE1 주얼 두 파일은 v2026.11.15 까지 아틀라스 속성이 들어 있어 뺐다 — v2026.11.16 에서 추출기 도메인 번호가 고쳐져 되살렸다)
-const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json']) }
+// 팅크는 v2026.12.05 판에 새로 생긴 부위 파일이다 — 넣으면 장비창 「기타」 칸에 뜨는데 접사 한도(affixLimitOf)가 3 으로 잡히는 등
+// 화면 쪽 처리가 없어 기능으로 받기 전까지 뺀다(2026-12-05 판 올림).
+const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json', 'Tincture.json']) }
 // 거래소 한국어 목록이 로컬 능력치에 붙이는 표시(영문 「(Local)」)
 export { LOCAL_MARK } // 정본은 src/lib/modLineMatch.js
 
@@ -290,6 +293,8 @@ async function main() {
 
   const dataRoot = resolveLockedGameDataRoot({ startDir: join(here, '..') })
   const modDir = join(dataRoot, game, 'modifiers', 'json')
+  // 기록 분리 판(v2026.11.30~)은 부위 파일 원소가 참조라 펴서 읽는다 — 옛 판은 null 이고 원소를 그대로 쓴다
+  const modRecords = loadModRecords(dataRoot, game)
   const allFiles = readdirSync(modDir).filter((f) => f.endsWith('.json') && !SKIP_FILES.has(f))
   const files = allFiles.filter((f) => !SKIP_FILES_BY_GAME[game]?.has(f))
 
@@ -329,7 +334,7 @@ async function main() {
 
   for (const file of files) {
     const cls = file.replace('.json', '')
-    const data = JSON.parse(readFileSync(join(modDir, file), 'utf8'))
+    const data = readModPool(join(modDir, file), modRecords, cls)
     if (SCALE_SHOWN_GAMES.has(game)) scaleShownUnits(data)
     const families = new Map()
     const classTrade = GROUP_BY_CLASS[cls] === SANCTUM_GROUP ? { index: sanctumIndex, valueless: sanctumValueless } : { index: tradeIndex, valueless }
@@ -519,6 +524,12 @@ async function main() {
 
   // 임계치를 넘은 뒤에만 쓴다 — 실패해 놓고 파일을 남기면, 종료 코드를 놓친 사람이
   // 깨진 표를 그대로 커밋한다. 대응표 검증 실패도 쓰기 전에 끝내므로 두 실패 경로가 일관된다.
+  // 읽은 모드가 0개면 rate 가 NaN 이라 `rate < minMatch` 가 거짓이 된다 — 빈 표를 쓰지 않게 따로 막는다.
+  // 모드 풀 형식이 바뀌어 원소에 stats 가 없을 때 실제로 이렇게 빈 표가 쓰였다(v2026.11.30 기록 분리 판을 옛 로더로 읽기).
+  if (!total) {
+    console.error('문장이 있는 모드를 하나도 읽지 못했습니다 — 모드 풀 형식을 확인하세요. 표를 쓰지 않았습니다.')
+    process.exit(1)
+  }
   if (rate < minMatch) {
     console.error(`매칭률이 임계치(${minMatch}%) 아래입니다 — 거래소 문구가 바뀌었을 수 있습니다. 표를 쓰지 않았습니다.`)
     process.exit(1)

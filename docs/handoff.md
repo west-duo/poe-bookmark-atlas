@@ -1,11 +1,23 @@
 ---
-timestamp: 2026-11-22 (Asia/Seoul)
+timestamp: 2026-12-05 (Asia/Seoul)
 project: poe-bookmark-atlas
 ---
 
 # poe-bookmark-atlas 핸드오프
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
+
+## poe-game-data v2026.12.05 로 lock 갱신 — 모드 풀 기록 분리 형식 대응 (2026-12-05, 미릴리즈)
+
+- 잠금 v2026.11.17.1 → **v2026.12.05**(poe-game-data `41d9ff43`, 아이콘 매니페스트 해시도 그 판 값). 일괄 도구가 `manualBump` 로 건너뛰는 소비처라 손으로 올렸다.
+- **모드 풀 형식**: v2026.11.30 부터 `<game>/modifiers/json/<부위>.json` 원소가 참조 `{ id, weight, sources? }` 이고 기록은 `modifiers/records.json`(`poe-game-data/mod-records@1`).
+  `scripts/mod-pool.mjs`(`loadModRecords`·`readModPool`)가 펴서 읽는다 — stats 가 있는 원소는 그대로, 없으면 `{ id, ...records[id], ...원소 }`, 기록이 없으면 멈춘다.
+  기록은 부위끼리 공유하므로 깊은 복사한다(`scaleShownUnits` 가 자리에서 고친다). 모드 풀을 읽는 곳은 `build-tier-table.mjs` 하나였다.
+- **옛 로더로 새 판을 읽으면 0부위 빈 표가 그대로 써졌다**(매칭률 NaN 이 임계치 검사를 통과) — 모드 0개면 쓰지 않고 멈추게 했다.
+- 대조(같은 거래소 목록 캐시로): 옛 판에서 새/옛 코드 표 바이트 동일 · 새 판을 정본 `joinModRecords` 로 옛 꼴로 되돌려 옛 코드로 만든 표 = 새 코드 표(네 파일 바이트 동일).
+- 표 결과: `statTiers`·`statAffixes` 네 파일은 develop 과 같다(PoE2 목걸이 「스킬 부여」 목록 순서만 거래소 응답 순서로 바뀌어 되돌렸다). `pobBaseMap.poe1` 에 화폐 2개(Originator's·Primordial Exalted Orb) 추가.
+  PoE2 `pobBaseMap` 변화 없음. **PoE1 팅크(`Tincture.json`, 새 부위 15능력치)는 `SKIP_FILES_BY_GAME` 으로 뺐다** — 넣으면 장비창 「기타」 칸에 뜨지만 `affixLimitOf` 가 3 으로 잡는 등 화면 처리가 없다. 받으려면 기능 작업으로.
+- 고유 표(`build-unique-table.mjs`, uniqueMods)는 다시 만들지 않았다(절차 밖 — 판의 `dict/stats.json`·`passives.json` 을 읽으므로 다음 고유 표 작업 때 이 판으로 돈다).
 
 ## 0.16.0 릴리즈 (2026-11-22)
 
