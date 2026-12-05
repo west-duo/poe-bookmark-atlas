@@ -691,15 +691,15 @@ function pobEnsureStyle() {
     .ba-affix-band[data-pool="corrupted"] > .ba-affix-band-head:hover { background: linear-gradient(180deg, rgba(210,48,72,0.3), rgba(210,48,72,0.12)) !important; box-shadow: inset 0 0 0 1px rgba(255,120,145,0.6); }
     .ba-affix-band[data-pool="corrupted"] > .ba-affix-band-head:hover .ba-affix-band-toggle { background: rgba(242,96,120,0.36); }
   }
-  .ba-affix-band[data-pool="corrupted"].is-open > .ba-affix-band-body { margin-top: 0; padding: 10px 12px 4px; border-radius: 0 0 11px 11px;
+  .ba-affix-band[data-pool="corrupted"].is-open > .ba-affix-band-body { margin-top: 0; padding: 10px var(--ba-corrupt-inset, 12px) 4px; border-radius: 0 0 11px 11px;
     background: linear-gradient(180deg, rgba(210,48,72,0.1), rgba(210,48,72,0.03)); box-shadow: inset 0 0 0 1px rgba(242,96,120,0.22); }
   .ba-affix-band[data-pool="corrupted"] .ba-affix-band-name { color: #ff8fa3; }
   .ba-affix-band[data-pool="corrupted"] .ba-affix-band-meta { color: #d27a8c; }
   .ba-affix-band[data-pool="corrupted"] .ba-affix-band-toggle { color: #ffc2cd; background: rgba(242,96,120,0.18); }
   /* 타락도 기본 띠와 같은 열 폭 — 260px 이던 때는 뒤쪽 칸(필수·후보·값)이 자리를 다 차지해 이름이 세로로 꺾였다(제보 2026-09-17) */
   .ba-affix-band[data-pool="corrupted"] .ba-affix-flow { padding-top: 0; }
-  .ba-affix-band[data-pool="corrupted"] .ba-affix-row.is-on { background: linear-gradient(90deg, rgba(242,96,120,0.24), rgba(242,96,120,0.06)); box-shadow: inset 0 0 0 1px rgba(242,96,120,0.4); }
-  .ba-affix-band[data-pool="corrupted"] .ba-affix-check:checked { background: #f26078; border-color: #f26078; }
+  .ba-affix-band[data-pool="corrupted"] :is(.ba-affix-row, .ba-uq-row).is-on { background: linear-gradient(90deg, rgba(242,96,120,0.24), rgba(242,96,120,0.06)); box-shadow: inset 0 0 0 1px rgba(242,96,120,0.4); }
+  .ba-affix-band[data-pool="corrupted"] :is(.ba-affix-check, .ba-uq-check):checked { background: #f26078; border-color: #f26078; }
   .ba-affix-band[data-pool="corrupted"] .ba-affix-pill.is-on { background: #f26078 !important; }
   .ba-affix-sec { break-inside: avoid; margin: 0 0 8px; }
   /* 종류가 하나뿐인 흐름(스킬 부여) — 머리를 숨기고 묶음이 열 사이에서 쪼개지게 둔다(안 그러면 첫 열에 몰린다) */
@@ -921,9 +921,9 @@ function pobEnsureStyle() {
   .ba-uq-cols { padding: 0 8px 4px; font: 600 11px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #77728f; }
   .ba-uq-sec { margin-top: 8px; }
   .ba-uq-sec-title { margin: 0 0 3px; padding: 0 8px; font: 700 11.5px/1.4 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #8f89a8; letter-spacing: .02em; }
-  .ba-uq-sec[data-kind="corrupted"] > summary { padding: 5px 8px; border-radius: 6px; color: #ff9fb1; background: rgba(210,48,72,0.12); cursor: pointer; }
-  .ba-uq-sec[data-kind="corrupted"] > summary:focus-visible { outline: 2px solid #ff9fb1; outline-offset: 1px; }
-  .ba-uq-corrupt-count { margin-left: 6px; font-weight: 500; }
+  /* 카드 안팎의 체크·수치·역할 열은 같은 위치에 둔다(기본 행 여백 8px). */
+  .ba-uq-sec[data-kind="corrupted"] { --ba-corrupt-inset: 4px; }
+  .ba-uq-row[data-kind="corrupted"] { padding-inline: 4px; color: #ffd0d8; }
   .ba-uq-sec[data-kind="m"] .ba-uq-sec-title { color: #ff8a8a; }
   /* 바알 함양 절 — 위 고정 속성과 붙어 보이지 않게 띄우고 가는 선으로 가른다 */
   .ba-uq-sec[data-kind="m"] { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(255,107,107,0.22); }

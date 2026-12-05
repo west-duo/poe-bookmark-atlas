@@ -12,6 +12,7 @@ import { findUniques, lineState, lineRange, cleanLineValue, uniqueKey, pickable 
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { groupByCategory } from '../lib/affixCategory.js'
+import { createAffixBand, el } from './affix-picker-dom.js'
 import vaalOrbIcon from '../icons/vaal-cultivation-orb.png'
 
 const STATE_TIP = {
@@ -96,7 +97,6 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   }
 
   function renderDetail() {
-    corruptionOpen = detail.querySelector('details[data-kind="corrupted"]')?.open ?? corruptionOpen
     detail.innerHTML = ''
     const e = active
     if (!e) return
@@ -117,7 +117,17 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     cols.setAttribute('aria-hidden', 'true')
     cols.append(el(doc, 'span', null, ''), el(doc, 'span', null, '속성'), el(doc, 'span', null, '최소'), el(doc, 'span', null, '최대'), el(doc, 'span', null, '역할'))
     detail.appendChild(cols)
-    section(e, 'corrupted', '타락 속성', { lines: corruptionForUnique?.(e) ?? [] })
+    const corruption = corruptionForUnique?.(e)
+    if (corruption?.length) {
+      const card = createAffixBand(doc, {
+        pool: 'corrupted', label: '타락 속성', meta: `${corruption.length}개`, startOpen: corruptionOpen,
+        onToggle: (open) => { corruptionOpen = open },
+      })
+      card.el.classList.add('ba-uq-sec')
+      card.el.dataset.kind = 'corrupted'
+      corruption.forEach((line, i) => card.body.appendChild(row(e, 'corrupted', line, i, false)))
+      detail.appendChild(card.el)
+    }
     section(e, 'i', '기본 속성')
     fixedSection(e)
     if (e.m?.length) section(e, 'm', W.section, { mutated: true })
@@ -184,16 +194,12 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     })
   }
 
-  function section(e, kind, label, { mutated = false, lines = linesOf(e, kind) } = {}) {
+  function section(e, kind, label, { mutated = false } = {}) {
+    const lines = linesOf(e, kind)
     if (!lines.length) return
-    const collapsible = kind === 'corrupted'
-    const sec = el(doc, collapsible ? 'details' : 'section', 'ba-uq-sec')
+    const sec = el(doc, 'section', 'ba-uq-sec')
     sec.dataset.kind = kind
-    const title = sec.appendChild(el(doc, collapsible ? 'summary' : 'h4', 'ba-uq-sec-title', label))
-    if (collapsible) {
-      sec.open = corruptionOpen
-      title.appendChild(el(doc, 'span', 'ba-uq-corrupt-count', `${lines.length}개`))
-    }
+    const title = sec.appendChild(el(doc, 'h4', 'ba-uq-sec-title', label))
     if (kind === 'm' && W.orb) orbImg(title)
     lines.forEach((line, i) => {
       if (line.k === 'r' && line.p?.length) sec.appendChild(poolBlock(e, kind, line, i, mutated))
@@ -532,11 +538,4 @@ function orbImg(node) {
   img.width = img.height = 16
   img.addEventListener('error', () => img.remove())
   node.prepend(img)
-}
-
-function el(doc, tag, className, text) {
-  const node = doc.createElement(tag)
-  if (className) node.className = className
-  if (text != null) node.textContent = text
-  return node
 }
