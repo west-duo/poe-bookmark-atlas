@@ -28,6 +28,7 @@ import { classFromQuery, classTables } from '../lib/itemClass.js'
 import { normalizeTradeText } from '../lib/statTextNorm.js'
 import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowTitles, AFFIX_CHIP_ICON } from './affix-picker.js'
 import { affixListFor, basesFor } from '../lib/affixList.js'
+import { uniqueCorruptionLines, uniqueMiscFilters } from '../lib/uniqueList.js'
 import { rarityOfItem, rarityOfQuery } from '../lib/searchRarity.js'
 import { shortcutKeys } from '../lib/commandKeys.js'
 import { mutationWords } from '../lib/mutationWords.js'
@@ -892,7 +893,7 @@ function pobEnsureStyle() {
   .ba-affix-sum-chip[data-kind="unique"] { color: #ffd2b0; background: rgba(232,142,72,0.16); box-shadow: inset 0 0 0 1px rgba(232,142,72,0.55); }
   .ba-affix-sum-chip[data-kind="mutated"] { color: #ffd6d6; background: rgba(255,90,90,0.18); box-shadow: inset 0 0 0 1px rgba(255,107,107,0.55); }
 
-  .ba-uq { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 16px; padding-top: 10px; min-height: 360px; }
+  .ba-uq { display: grid; grid-template-columns: min(25%, 280px) minmax(0, 1fr); gap: 16px; padding-top: 10px; min-height: 360px; }
   .ba-uq-list { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 250px); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 6px; }
   .ba-uq-empty { color: #a39fbb; margin: 0; padding: 24px 6px; }
   .ba-uq-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; margin: 0 !important; padding: 7px 10px !important;
@@ -920,6 +921,9 @@ function pobEnsureStyle() {
   .ba-uq-cols { padding: 0 8px 4px; font: 600 11px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #77728f; }
   .ba-uq-sec { margin-top: 8px; }
   .ba-uq-sec-title { margin: 0 0 3px; padding: 0 8px; font: 700 11.5px/1.4 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #8f89a8; letter-spacing: .02em; }
+  .ba-uq-sec[data-kind="corrupted"] > summary { padding: 5px 8px; border-radius: 6px; color: #ff9fb1; background: rgba(210,48,72,0.12); cursor: pointer; }
+  .ba-uq-sec[data-kind="corrupted"] > summary:focus-visible { outline: 2px solid #ff9fb1; outline-offset: 1px; }
+  .ba-uq-corrupt-count { margin-left: 6px; font-weight: 500; }
   .ba-uq-sec[data-kind="m"] .ba-uq-sec-title { color: #ff8a8a; }
   /* 바알 함양 절 — 위 고정 속성과 붙어 보이지 않게 띄우고 가는 선으로 가른다 */
   .ba-uq-sec[data-kind="m"] { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(255,107,107,0.22); }
@@ -976,10 +980,14 @@ function pobEnsureStyle() {
   .ba-uq-observe-msg { font-size: 12px; color: #a39fbb; }
   .ba-uq-sec[data-kind="o"] .ba-uq-sec-title { color: #f0a870; }
   @media (max-width: 760px) {
+    .ba-affix-pop[data-mode="unique"] .ba-affix-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; }
+    .ba-affix-pop[data-mode="unique"] .ba-affix-titles { grid-column: 1 / -1; }
+    .ba-affix-pop[data-mode="unique"] .ba-affix-search { width: 100%; }
     .ba-uq { grid-template-columns: 1fr; }
     .ba-uq-list { position: static; max-height: 220px; }
     .ba-uq-cols, .ba-uq-row { grid-template-columns: 16px minmax(0, 1fr) 60px 60px; }
     .ba-uq-roles, .ba-uq-cols > :last-child { display: none; }
+    .ba-uq-row.is-on .ba-uq-roles { display: inline-flex; grid-column: 2 / -1; }
   }
   .ba-affix-add:focus-visible, .ba-affix-clear:focus-visible { outline: 2px solid #f5f3ff; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .ba-affix-add { transition: none; } .ba-affix-add:active { transform: none; } }`
@@ -1497,6 +1505,7 @@ async function openAffixesFor(group, btn) {
     },
     // 고유 — 지금 검색이 고유 검색(희귀도 고유이거나 이름 지정)이면 고유 모드로 연다
     uniques: uniqueTable,
+    corruptionForUnique: (entry) => uniqueCorruptionLines(entry, { affixes: affixTable, statMap, ilvlMax }),
     startMode: rarityOfQuery(lastQuery) === 'unique' ? 'unique' : 'normal',
     observeUnique,
     onAddUnique: async ({ unique, items }) => {
@@ -1504,7 +1513,7 @@ async function openAffixesFor(group, btn) {
       // 유형은 그 고유의 유형으로, 희귀도는 「고유」로 **맞춘다**(비고유로 두면 결과가 비어 버린다).
       // 유형은 창을 연 때의 유형과 비교하지 않고 늘 보낸다 — 거래소가 이미 같으면 바꾸지 않는다(stat-adder)
       const typeFilters = { ...typeFiltersFor(unique.c ? [unique.c] : [], null), rarity: 'unique', forceRarity: true }
-      const misc = items.some((p) => p.mutated) ? { mutated: 'true' } : null
+      const misc = uniqueMiscFilters(items)
       const item = { name: unique.n, type: unique.b } // 아이템 검색칸 — 거래소 검색칸 선택지에 똑같은 것이 있을 때만 들어간다
       const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, { or: 1 }, { misc, item })
       LOG('속성 목록(고유) — 넣기', JSON.stringify({ unique: unique.n, named: !!res.named, added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], misced: res.misced ?? [], error: res.error ?? null }))
@@ -1615,6 +1624,11 @@ function addResultMessage(res, label) {
     const misced = Array.isArray(res?.misced) ? res.misced : []
     const f = mutationWords(game).filter // PoE2 「함양된 바알 고유」 · PoE1 「삿된 아이템」
     parts.push(misced.includes('mutated') ? `기타 필터 「${f}: 예」도 켰어요.` : `기타 필터 「${f}」는 켜지 못했어요 — 기타 필터에서 「예」로 직접 골라 주세요.`)
+  }
+  if (res?.misc?.corrupted) {
+    parts.push(res.misced?.includes('corrupted') ? '기타 필터 「타락」을 「예」로 맞췄어요.' : '기타 필터에서 「타락」을 「예」로 골라 주세요.')
+  } else if (res?.misc?.relaxCorrupted && !res.misced?.includes('corrupted')) {
+    parts.push('타락 후보를 찾으려면 기타 필터의 「타락」을 「모두」 또는 「예」로 맞춰 주세요.')
   }
   return parts.join(' ') || '넣은 속성이 없어요.'
 }

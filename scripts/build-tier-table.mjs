@@ -14,7 +14,7 @@ import { loadModRecords, readModPool } from './mod-pool.mjs'
 import { normalizeTradeText, modTextKeys, polarityFlipped } from '../src/lib/statTextNorm.js'
 import { classTables } from '../src/lib/itemClass.js'
 import { affixCategoryOf } from '../src/lib/affixCategory.js'
-import { LOCAL_MARK } from '../src/lib/modLineMatch.js'
+import { LOCAL_MARK, valuesByKey } from '../src/lib/modLineMatch.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const EXPLICIT_GROUP = '비고정' // 거래소 능력치 목록에서 일반 옵션 그룹
@@ -29,6 +29,17 @@ const SANCTUM_GROUP = '성역' // 유물 속성이 거래소에서 걸리는 그
 // 부위 → 일반 풀을 이을 거래소 그룹. 적지 않은 부위는 비고정.
 // Relic 은 v2026.09.16.7 부터 성역 설명 파일로 문장이 채워졌다(그 전에는 137개 중 9줄뿐이라 뺐었다).
 const GROUP_BY_CLASS = { Relic: SANCTUM_GROUP }
+// PoE2 GGPK Mods.GenerationType=5, 장비 도메인에서 부위 안의 베이스 태그에 따라 갈리는 여섯 모드.
+// SpawnWeight_Tags/Values는 각 행이 [이 태그, default]/[1, 0]이다. 나머지는 부위 공통이다.
+// modifiers 부위 풀은 베이스들의 합집합이라, 고유 하나에서 쓸 때는 실제 BaseItemTypes.Tags로 다시 좁힌다.
+const CORRUPTION_BASE_TAG = {
+  CorruptionLocalIncreasedPhysicalDamageReductionRatingPercent1: 'str_armour',
+  CorruptionLocalIncreasedEvasionRatingPercent1: 'dex_armour',
+  CorruptionLocalIncreasedEnergyShieldPercent1: 'int_armour',
+  CorruptionLocalIncreasedArmourAndEvasion1: 'str_dex_armour',
+  CorruptionLocalIncreasedArmourAndEnergyShield1: 'str_int_armour',
+  CorruptionLocalIncreasedEvasionAndEnergyShield1: 'dex_int_armour',
+}
 const SKIP_FILES = new Set(['Map.json'])
 // 게임별로 더 뺄 파일 — 낚싯대는 속성 목록에 둘 까닭이 없다(사용자 결정 2026-11-16).
 // (PoE1 주얼 두 파일은 v2026.11.15 까지 아틀라스 속성이 들어 있어 뺐다 — v2026.11.16 에서 추출기 도메인 번호가 고쳐져 되살렸다)
@@ -431,11 +442,21 @@ async function main() {
         : src.group === ENCHANT_GROUP ? { index: enchantIndex, valueless: enchantValueless }
           : src.group === DESECRATED_GROUP ? { index: desecratedIndex, valueless: desecratedValueless }
             : { index: tradeIndex, valueless }
-      const got = specialAffixesOf(bucketMods(data, src.bucket), trade.index, trade.valueless, ambiguous, { sided: src.sided, itemClass: cls })
+      const mods = bucketMods(data, src.bucket)
+      const got = specialAffixesOf(mods, trade.index, trade.valueless, ambiguous, { sided: src.sided, itemClass: cls })
+      if (Object.keys(got.x).length) { special[src.key] = got.x; poolMods[src.key] = got.mods }
+      if (game === 'poe2' && src.bucket === 'corrupted') {
+        addCorruptionBases(got, cls, dataRoot)
+        const extra = uniqueCorruptionExtras(mods, trade.index, got.x)
+        if (Object.keys(extra.x).length) {
+          addCorruptionBases(extra, cls, dataRoot)
+          special.xc = extra.x
+          poolMods.x = { ...got.mods, ...extra.mods } // 베이스 허용 목록은 두 표 모두 같은 타락 버킷으로 판정한다
+        }
+      }
       specialCounts[src.bucket] ??= { total: 0, matched: 0 }
       specialCounts[src.bucket].total += got.total
       specialCounts[src.bucket].matched += Object.keys(got.x).length
-      if (Object.keys(got.x).length) { special[src.key] = got.x; poolMods[src.key] = got.mods }
     }
     // 메커니즘이 아이템에 태그를 덧붙여야 열리는 풀(기원의 나무 등) — 게임 데이터가 이름(bucketNames)을 준 버킷만 싣는다.
     // 이름을 우리가 짓지 않는다(게임 표기 원칙). 이름이 없으면 무엇인지 모르는 버킷이라 조용히 싣지 않고 보고한다.
@@ -509,6 +530,10 @@ async function main() {
   console.log(`  하이브리드 계열(속성 목록) : ${hybridCount}`)
   for (const [bucket, n] of Object.entries(specialCounts)) {
     console.log(`  ${bucket} 속성 : 모드 ${n.total} → 부위별 능력치 ${n.matched}`)
+  }
+  if (game === 'poe2') {
+    const extraCount = Object.values(affixes).reduce((n, entry) => n + Object.keys(entry.xc ?? {}).length, 0)
+    console.log(`  고유용 추가 타락 조건 : ${extraCount}개`)
   }
   if (unnamedBuckets.size) console.log(`  ⚠ 이름(bucketNames)이 없어 싣지 않은 버킷: ${[...unnamedBuckets].join(', ')}`)
   // 버린 것을 조용히 넘기지 않는다 — 이 목록이 곧 '정규화 규칙을 손봐야 하는 자리'다.
@@ -596,6 +621,43 @@ export function specialAffixesOf(mods, index, valueless, ambiguous, { sided = fa
     x[id] = sided ? { r, c, k } : { r, c }
   }
   return { total, x, mods: modsById }
+}
+
+/** 고유 베이스에서 가능한 타락만 고르도록 제한된 거래소 조건에 베이스 이름을 붙인다. */
+function addCorruptionBases({ x, mods }, cls, dataRoot) {
+  let bases
+  for (const [id, modIds] of Object.entries(mods)) {
+    const tags = modIds.map((mod) => CORRUPTION_BASE_TAG[mod])
+    if (tags.some((tag) => !tag)) continue // 같은 조건을 부위 공통 모드로도 얻을 수 있다
+    bases ??= JSON.parse(readFileSync(join(dataRoot, 'poe2', 'json', 'armour', cls, cls + '_base_types.json'), 'utf8'))
+    const names = bases.filter((base) => tags.some((tag) => base.tags?.includes(tag))).map((base) => base.name?.kr).filter(Boolean)
+    if (!names.length) throw new Error(`타락 모드에 맞는 베이스가 없습니다: ${cls} ${modIds.join(', ')}`)
+    x[id].bases = [...new Set(names)]
+  }
+}
+
+/** 고유 창은 티어 칩 없이도 검색한다. 수치 없는 면역과 표시 단위가 다른 속성도 확정된 거래소 조건이면 싣는다. */
+function uniqueCorruptionExtras(pool, tradeIndex, tiered) {
+  const x = {}
+  const mods = {}
+  for (const mod of pool) {
+    const found = candidatesForMod(mod, tradeIndex, [])
+    if (!found) continue
+    found.cands.forEach((ids, i) => {
+      const [id] = ids
+      if (ids.length !== 1 || Object.hasOwn(tiered, id)) return
+      // 분당 충전·만분율 흡수 등은 GGPK 원시 숫자와 거래소 칸의 단위가 다르다. 같은 거래소 문구의 # 자리에서만 읽는다.
+      const text = found.lines[i].text.kr
+      const key = found.keys[i]
+      const v = valuesByKey(text, key, false) ?? (found.inferred ? valuesByKey(text, key, true) : null)
+      const l = mod.tier ?? 1
+      const entry = (x[id] ??= { r: [] })
+      entry.r.push(v ? { l, v } : { l })
+      const sources = (mods[id] ??= [])
+      sources.push(mod.id)
+    })
+  }
+  return { x, mods }
 }
 
 /**

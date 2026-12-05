@@ -109,6 +109,67 @@ describe('stat-adder — 유형 필터 맞추기', () => {
   })
 })
 
+describe('stat-adder — 고유 아이템 기타 필터', () => {
+  // 2026-12-05 카카오 trade2/data/filters의 corrupted 옵션 id: null(모두), 'true'(예), 'false'(아니요).
+  function miscGroup(corrupted, options = [null, 'true', 'false']) {
+    fakePage([{ type: 'and', token: 'gmisc001' }])
+    const el = document.createElement('div')
+    const state = { filters: { mutated: { option: 'false' } } }
+    if (corrupted !== undefined) state.filters.corrupted = { option: corrupted }
+    const filters = ['mutated', 'corrupted'].map((id) => ({
+      id, option: { options: (id === 'corrupted' ? options : [null, 'true', 'false']).map((option) => ({ id: option })) },
+    }))
+    const calls = []
+    const vm = {
+      group: { id: 'misc_filters' }, filters, state,
+      updateFilter(index, value) {
+        const id = filters[index].id
+        calls.push([id, value])
+        state.filters[id] = value
+      },
+    }
+    el.__vue__ = vm
+    document.body.appendChild(el)
+    return { calls, state, vm }
+  }
+
+  async function apply(misc) {
+    const reply = nextReply('misc')
+    send({ ...req('misc', 'gmisc001', []), misc })
+    return reply
+  }
+
+  it('타락이 필수면 아니요를 예로 바꾸고 함양도 독립적으로 적용한다', async () => {
+    const { state } = miscGroup('false')
+    expect((await apply({ mutated: 'true', corrupted: 'true' })).misced).toEqual(['mutated', 'corrupted'])
+    expect(state.filters).toEqual({ mutated: { option: 'true' }, corrupted: { option: 'true' } })
+  })
+
+  it('타락이 후보면 아니요만 모두로 푼다', async () => {
+    const { calls } = miscGroup('false')
+    expect((await apply({ relaxCorrupted: true })).misced).toEqual(['corrupted'])
+    expect(calls).toEqual([['corrupted', { option: null }]])
+  })
+
+  it.each(['true', undefined])('타락이 후보이고 현재 선택이 %s면 유지한다', async (current) => {
+    const { calls } = miscGroup(current)
+    expect((await apply({ relaxCorrupted: true })).misced).toEqual(['corrupted'])
+    expect(calls).toEqual([])
+  })
+
+  it('중립 옵션을 확인하지 못하면 타락 해제 성공으로 알리지 않고 함양은 적용한다', async () => {
+    const { calls } = miscGroup('false', ['true', 'false'])
+    expect((await apply({ mutated: 'true', relaxCorrupted: true })).misced).toEqual(['mutated'])
+    expect(calls).toEqual([['mutated', { option: 'true' }]])
+  })
+
+  it('거래소가 상태를 바꾸지 않으면 필수 타락 적용 성공으로 알리지 않는다', async () => {
+    const { vm } = miscGroup('false')
+    vm.updateFilter = () => {}
+    expect((await apply({ corrupted: 'true' })).misced).toEqual([])
+  })
+})
+
 describe('stat-adder — 누른 그룹에 넣기', () => {
   it('고른 id 를 순서대로 selectFilter 에 넣고 added 로 돌려준다', async () => {
     const { log } = fakePage([{ type: 'count', token: 'gtoken01' }])

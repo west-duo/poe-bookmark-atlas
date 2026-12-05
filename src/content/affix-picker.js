@@ -184,12 +184,13 @@ const TABS = [
  *   emphasis — 하단 안내·선택 요약을 강조하고 바뀔 때 짧게 움직인다(기본 켬, 패널 ⚙ 설정에서 끈다)
  * @param {'poe1'|'poe2'} [args.game] 종류 묶음 이름의 게임 표기(PoE1 에는 정신력·호신부가 없다)
  * @param {{u:object[]}|null} [args.uniques] 고유 아이템 속성 표(uniqueMods) — 있으면 머리에 「비고유 | 고유」 전환이 생긴다
+ * @param {(entry:object)=>object[]} [args.corruptionForUnique] 고른 고유의 베이스에 맞는 타락 속성 줄
  * @param {'normal'|'unique'} [args.startMode] 처음 보일 모드 — 지금 검색이 고유 검색이면 부르는 쪽이 'unique' 로 연다
- * @param {(sel:{unique:object, items:Array<{id:string, value:{min?:number,max?:number}|null, role:'and'|'or', mutated:boolean}>})=>Promise<void>|void} [args.onAddUnique]
+ * @param {(sel:{unique:object, items:Array<{id:string, value:{min?:number,max?:number}|null, role:string, mutated:boolean, corrupted:boolean}>})=>Promise<void>|void} [args.onAddUnique]
  * @param {(entry:object, opts?:{fresh?:boolean})=>Promise<{status:'ok'|'empty'|'rate'|'error', data?:object, at?:number, wait?:number}>} [args.observeUnique]
  *   「매물에서 속성 더 찾기」 — 없으면 단추를 그리지 않는다
  */
-export function openAffixPopover({ anchor, title, subtitle, list, classes = [], currentClass = null, listForClass, basesForClass, onAdd, prefs = {}, onPrefs, uniques = null, startMode = 'normal', onAddUnique, observeUnique = null, game = 'poe2' }) {
+export function openAffixPopover({ anchor, title, subtitle, list, classes = [], currentClass = null, listForClass, basesForClass, onAdd, prefs = {}, onPrefs, uniques = null, corruptionForUnique, startMode = 'normal', onAddUnique, observeUnique = null, game = 'poe2' }) {
   // 사용자 설정 — 창을 닫았다 열어도 남는다(부르는 쪽이 저장한다)
   //   baseByClass  유형마다 마지막에 고른 베이스(주얼 → 루비 …)
   const settings = { baseByClass: { ...(prefs.baseByClass ?? {}) }, emphasis: prefs.emphasis !== false }
@@ -262,7 +263,10 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   if (canUnique) head.append(modeSeg)
   head.append(tabs, searchWrap, closeBtn)
   pop.appendChild(head)
-  const uniquePane = canUnique ? createUniquePane(doc, { table: uniques, onChange: () => refresh(), observe: observeUnique, game }) : null
+  const uniquePane = canUnique ? createUniquePane(doc, {
+    table: uniques, onChange: () => refresh(), observe: observeUnique, game,
+    corruptionForUnique: game === 'poe2' ? corruptionForUnique : null,
+  }) : null
 
   // ── 유형 선택 — 장비창 모양(시안 A, 사용자 결정 2026-09-16). 유형을 고르면 접혀 목록에 자리를 내준다. ──
   const pickClass = (cls) => {
@@ -697,7 +701,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       baseRow.hidden = true
       tabs.hidden = true
       search.disabled = false
-      search.placeholder = '고유 이름·속성 검색'
+      search.placeholder = '이름·속성 검색'
       search.setAttribute('aria-label', '고유 아이템 검색')
       body.innerHTML = ''
       rows = []; sections = []; bands = []; bulks = []; orMinViews = []

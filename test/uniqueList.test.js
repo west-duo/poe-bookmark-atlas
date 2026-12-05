@@ -1,9 +1,36 @@
 import { describe, it, expect } from 'vitest'
 import table from '../src/lib/uniqueMods.poe2.json'
-import { lineState, lineRange, findUniques, cleanLineValue } from '../src/lib/uniqueList.js'
+import affixes from '../src/lib/statAffixes.poe2.json'
+import { lineState, lineRange, findUniques, cleanLineValue, uniqueCorruptionLines, uniqueMiscFilters } from '../src/lib/uniqueList.js'
 
 // 실제 표(uniqueMods.poe2.json)의 줄로 고정한다 — 고르기 규칙이 틀려도 화면은 조용히 틀린 조건을 넣는다.
 const greed = table.u.find((e) => e.n === '탐욕의 포옹')
+
+it('필수 타락만 타락 매물로 제한하고 후보 타락은 기존 제외 조건만 푼다', () => {
+  const corruption = { corrupted: true, role: 'or' }
+  expect(uniqueMiscFilters([corruption, { role: 'or' }])).toEqual({ relaxCorrupted: true })
+  expect(uniqueMiscFilters([{ ...corruption, role: 'and' }, { mutated: true }])).toEqual({ corrupted: 'true', mutated: 'true' })
+  expect(uniqueMiscFilters([{ role: 'and' }])).toBeNull()
+})
+
+it('고유 장화의 방어 타락은 베이스 태그에 맞고 현재 거래소에 있는 조건만 보여 준다', () => {
+  const armour = 'enchant.stat_1062208444'
+  const shield = 'enchant.stat_4015621042'
+  const statMap = { [armour]: '방어도 #% 증가(특정)', [shield]: '에너지 보호막 #% 증가' }
+  const lines = (name, ilvlMax = null) => uniqueCorruptionLines(table.u.find((e) => e.n === name), { affixes, statMap, ilvlMax })
+  expect(lines('시신걸음').map((l) => l.id)).toEqual([armour])
+  expect(lines('울러의 뼈').map((l) => l.id)).toEqual([shield])
+  expect(lines('시신걸음', 0)).toEqual([])
+})
+
+it('고유 주얼의 숫자 없는 타락 면역도 체크할 수 있는 거래소 조건이다', () => {
+  const jewel = table.u.find((e) => e.n === '장대한 파장' && e.b === '루비')
+  const id = 'enchant.stat_1658498488'
+  const text = '타락한 피가 플레이어에게 유발될 수 없음'
+  const lines = uniqueCorruptionLines(jewel, { affixes, statMap: { [id]: text } })
+  expect(lines).toEqual([{ id, t: text, v: null, valued: false }])
+  expect(lineState(lines[0], 'corrupted')).toBe('ok')
+})
 
 describe('lineState — 고를 수 있는 줄', () => {
   it('범위가 있는 고정 속성은 고른다, 값이 하나뿐인 고정 속성은 못 고른다 (탐욕의 포옹)', () => {
