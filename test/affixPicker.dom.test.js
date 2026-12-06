@@ -3,6 +3,7 @@
 // 그룹 마크업은 2026-09-15 라이브 거래소에서 떠온 구조를 줄인 것이다(.filter-group > header/body, 추가 줄은 .filter.filter-padded).
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { affixClassChoices } from '../src/lib/itemClass.js'
 import {
   attachAffixButtons, openAffixPopover, closeAffixPopover, groupToken, groupLabel, groupRowTitles,
   AFFIX_BTN_CLASS, AFFIX_POP_CLASS, affixLimitOf, tierWidthOf,
@@ -648,6 +649,30 @@ describe('openAffixPopover', () => {
   })
 
   describe('장비창 모양 유형 선택', () => {
+    it.each(['normal', 'unique'])('%s 모드에서 준비중 칸은 속성 목록이나 검색 조건을 열지 않는다', (startMode) => {
+      const classes = affixClassChoices({ 'weapon.bow': '활' }, { Bow: {} }, 'poe2')
+      const listForClass = vi.fn(() => list)
+      const onAddUnique = vi.fn()
+      const uniques = { u: [{ n: '미래의 단검', b: '단검', c: 'Dagger' }, { n: '시험 활', b: '활', c: 'Bow' }] }
+      const { el } = open({ classes, startMode, listForClass, uniques, onAddUnique })
+      const slots = [...el.querySelectorAll('.ba-affix-slot:disabled')]
+      expect(slots.map((s) => s.querySelector('span').textContent).sort()).toEqual(['한손 검', '양손 검', '단검', '덫'].sort())
+      for (const slot of slots) {
+        expect(slot.querySelector('small').textContent).toBe('준비중')
+        slot.click()
+      }
+      expect(listForClass).not.toHaveBeenCalled()
+      expect(el.querySelector('.ba-affix-slot.is-on')).toBeNull()
+      if (startMode === 'unique') {
+        const search = el.querySelector('.ba-affix-search-input')
+        search.value = '미래의 단검'
+        search.dispatchEvent(new Event('input'))
+        expect(el.querySelector('.ba-uq-name')).toBeNull()
+        expect(el.querySelector('.ba-affix-add').disabled).toBe(true)
+      }
+      el.querySelector('.ba-affix-slot[data-cls="Bow"]').click()
+      expect(el.querySelector('.ba-affix-slot.is-on').dataset.cls).toBe('Bow')
+    })
     const all = [
       'Bow', 'Spear', 'Wand', 'Helmet', 'Amulet', 'Ring', 'Body_Armour', 'Gloves', 'Boots', 'Belt',
       'Shield', 'Buckler', 'Focus', 'Quiver', 'LifeFlask', 'ManaFlask', 'UtilityFlask', 'Jewel', 'Relic', 'NewThing',

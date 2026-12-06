@@ -11,6 +11,7 @@
 import { findUniques, lineState, lineRange, cleanLineValue, uniqueKey, pickable } from '../lib/uniqueList.js'
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
+import { isPendingWeapon } from '../lib/itemClass.js'
 import { groupByCategory } from '../lib/affixCategory.js'
 import { createAffixBand, el } from './affix-picker-dom.js'
 import vaalOrbIcon from '../icons/vaal-cultivation-orb.png'
@@ -36,6 +37,9 @@ const ROLE_TIP = {
  * @param {{table:{u:object[]}, onChange:()=>void, observe?:Function, game?:string, corruptionForUnique?:(entry:object)=>object[]}} args
  */
 export function createUniquePane(doc, { table, onChange, observe = null, game = 'poe2', corruptionForUnique }) {
+  // 이름 검색은 장비창을 거치지 않는다. 준비중 무기의 고유도 선택 가능한 결과에서 뺀다.
+  const availableTable = game === 'poe2' && Array.isArray(table?.u)
+    ? { u: table.u.filter((e) => !isPendingWeapon(e.c, game)) } : table
   const W = mutationWords(game) // 바알 함양(PoE2) · 삿된(PoE1)
   const corruptionCache = new WeakMap()
   function corruptionLines(entry) {
@@ -66,7 +70,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   function setQuery(nextTerm, nextCls) {
     term = nextTerm ?? ''
     cls = nextCls ?? null
-    shown = findUniques(table, term, cls, W.short, corruptionForUnique && corruptionLines)
+    shown = findUniques(availableTable, term, cls, W.short, corruptionForUnique && corruptionLines)
     // 고른 고유가 목록에 남아 있으면 그대로, 아니면 첫 항목을 보인다(검색 중 오른쪽이 비지 않게)
     if (!active || !shown.includes(active)) active = shown.find((e) => pickedUnique && uniqueKey(e) === pickedUnique) ?? shown[0] ?? null
     renderList()

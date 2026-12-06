@@ -52,11 +52,18 @@ const FLAT_CATEGORY = { jewel: 'Jewel', 'sanctum.relic': 'Relic', 'map.tablet': 
 export const CLASS_BY_CATEGORY = { ...MOD_FILE_BY_CATEGORY, ...FLAT_CATEGORY }
 
 /**
- * PoE2 에 아직 나오지 않은 무기 부위 — 속성 목록의 유형 칩에서 뺀다(사용자 결정 2026-09-16).
- * 게임 데이터·거래소 목록으로는 가릴 수 없다: 거래소 `data/items` 도 이 부위의 베이스·고유를 싣는다(2026-09-16 실측,
- * 클로만 베이스 0). 출시되면 여기서 지운다. 티어 칩·부위 판정은 그대로 둔다 — 쓰이지 않을 뿐 틀린 데이터가 아니다.
+ * PoE2 1.0 준비 무기 — 장비창에는 표시만 한다. 지원할 때 항목을 빼고 실제 데이터와 유형 매핑을 확인한다.
+ * 거래소 목록과 게임 데이터에는 미출시 베이스도 들어 있어, 데이터 존재 여부로 활성화하지 않는다.
  */
-export const UNRELEASED_CLASSES = new Set(['Claw', 'Dagger', 'One_Hand_Sword', 'Two_Hand_Sword', 'One_Hand_Axe', 'Two_Hand_Axe', 'Flail'])
+const POE2_PENDING_WEAPONS = new Map([
+  ['One_Hand_Sword', '한손 검'], ['Two_Hand_Sword', '양손 검'], ['Dagger', '단검'], ['Trap', '덫'],
+])
+export const UNRELEASED_CLASSES = new Set([...POE2_PENDING_WEAPONS.keys(), 'Claw', 'One_Hand_Axe', 'Two_Hand_Axe', 'Flail'])
+
+/** 출시 전 표가 들어 있어도 이 네 유형의 검색 조건은 지원을 열 때까지 제공하지 않는다. */
+export function isPendingWeapon(cls, game = 'poe2') {
+  return game === 'poe2' && POE2_PENDING_WEAPONS.has(cls)
+}
 
 /** pobBaseMap 의 PoB 클래스명 → modifiers 파일명. */
 export const MOD_FILE_BY_POB_CLASS = {
@@ -196,6 +203,26 @@ function own(table, key) {
   return table && Object.hasOwn(table, key) ? table[key] : null
 }
 
+/** 장비창 유형 목록. 선택 가능한 유형에는 거래소 이름을 쓰고, 준비중인 무기는 데이터가 없어도 자리를 보여 준다. */
+export function affixClassChoices(categories, affixes, game = 'poe2') {
+  const options = Object.entries(categories ?? {})
+  if (!options.length) return []
+  const { classByCategory, unreleased } = classTables(game)
+  const pending = new Map(game === 'poe2' ? POE2_PENDING_WEAPONS : [])
+  const choices = new Map()
+  for (const [id, label] of options) {
+    const cls = own(classByCategory, id)
+    if (pending.has(cls)) pending.set(cls, label)
+    else if (cls && affixes?.[cls] && !unreleased.has(cls) && !choices.has(cls)) choices.set(cls, { cls, label })
+  }
+  // 별도 거래소 유형이 없는 부위(PoE1 플라스크 등)는 빌드에 실린 이름으로 표시한다.
+  for (const [cls, entry] of Object.entries(affixes ?? {})) {
+    if (!choices.has(cls) && !unreleased.has(cls) && typeof entry?.n === 'string') choices.set(cls, { cls, label: entry.n })
+  }
+  for (const [cls, label] of pending) choices.set(cls, { cls, label, pending: true })
+  return [...choices.values()]
+}
+
 /** @returns {string|null} modifiers 파일명, 부위를 특정할 수 없으면 null */
 export function classFromCategory(option, game) {
   if (option == null) return null
@@ -217,6 +244,8 @@ export function classFromBaseName(name, baseMap, game) {
   // PoE1 스킬 군 주얼 세 베이스는 PoB 클래스가 일반 주얼(Jewels)이다 — 영문 이름으로 가른다(속성 풀이 전혀 다르다)
   if (game === 'poe1' && Array.isArray(entry) && / Cluster Jewel$/.test(entry[0] ?? '')) return 'ClusterJewel'
   const pobClass = Array.isArray(entry) ? entry[1] : null
+  // 덫은 베이스 이름표에 먼저 실렸다. 실제 속성 파일을 검증하는 빌드 대응표에는 아직 넣지 않는다.
+  if (pobClass === 'Traps' && isPendingWeapon('Trap', game)) return 'Trap'
   return pobClass ? own(classTables(game).byPobClass, pobClass) : null
 }
 

@@ -7,6 +7,8 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { attachTierChips, rowStatText, CHIP_CLASS, ASK_CLASS } from '../src/content/tier-chip.js'
+import { classFromQuery } from '../src/lib/itemClass.js'
+import baseMap from '../src/lib/pobBaseMap.json'
 
 const table = {
   Ring: {
@@ -142,6 +144,22 @@ describe('평평한 구조 — 화염 저항 (T1~T3)', () => {
 
     attachTierChips(document, ctx())
     expect(row.querySelectorAll('.' + ASK_CLASS)).toHaveLength(0)
+    expect(row.querySelectorAll('.' + CHIP_CLASS)).toHaveLength(3)
+  })
+
+  it('저장된 준비중 무기에는 유형을 다시 묻지 않고, 지원하는 유형으로 바꾸면 티어가 돌아온다', () => {
+    const pendingTable = { ...table, Dagger: table.Ring }
+    const trap = classFromQuery({ type: '점토 덫' }, baseMap, 'poe2')
+    expect(trap).toBe('Trap')
+    for (const itemClass of ['Dagger', 'One_Hand_Sword', 'Two_Hand_Sword', trap]) {
+      attachTierChips(document, { ...ctx(), table: pendingTable, itemClass })
+      const badge = row.querySelector('.' + ASK_CLASS)
+      expect(badge.textContent).toBe('준비중')
+      expect(badge.disabled).toBe(true)
+      expect(row.querySelector('.' + CHIP_CLASS)).toBeNull()
+    }
+    attachTierChips(document, ctx())
+    expect(row.querySelector('.' + ASK_CLASS)).toBeNull()
     expect(row.querySelectorAll('.' + CHIP_CLASS)).toHaveLength(3)
   })
 

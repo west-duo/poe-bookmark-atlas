@@ -76,6 +76,11 @@ describe('lineRange · cleanLineValue', () => {
 })
 
 describe('findUniques — 이름 검색은 유형을 가리지 않는다', () => {
+  it('원래부터 붙는 속성이 맞는 고유가 타락 후보로만 맞는 고유보다 먼저 보인다', () => {
+    const possible = { n: '가락지', b: '반지', c: 'Ring' }
+    const innate = { n: '황금 고리', b: '반지', c: 'Ring', f: [{ t: '원소 저항 +10%' }] }
+    expect(findUniques({ u: [possible, innate] }, '원소 저항', 'Ring', '함양', () => [{ t: '원소 저항 +5%' }])).toEqual([innate, possible])
+  })
   it('검색어가 없으면 그 유형만, 있으면 모든 유형에서 찾는다', () => {
     expect(findUniques(table, '', 'Body_Armour').every((e) => e.c === 'Body_Armour')).toBe(true)
     expect(findUniques(table, '우물의 심장', 'Body_Armour').map((e) => e.n)).toContain('우물의 심장')

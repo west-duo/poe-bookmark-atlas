@@ -1,7 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { classFromCategory, classFromBaseName, classFromQuery, classTables, MOD_FILE_BY_CATEGORY, MOD_FILE_BY_POB_CLASS } from '../src/lib/itemClass.js'
+import { affixClassChoices, classFromCategory, classFromBaseName, classFromQuery, classTables, MOD_FILE_BY_CATEGORY, MOD_FILE_BY_POB_CLASS } from '../src/lib/itemClass.js'
 
 const baseMap = { '루비 반지': ['Ruby Ring', 'Rings'], '황금 외투': ['Golden Mantle', 'Body Armours'] }
+
+it('PoE2 준비중 네 무기는 임시 데이터 유무와 관계없이 한 번씩 표시한다', () => {
+  const categories = { 'weapon.onesword': '한손 검', 'weapon.claw': '클로', 'weapon.bow': '활' }
+  const affixes = { One_Hand_Sword: {}, Dagger: { n: '단검' }, Claw: { n: '클로' }, Bow: {} }
+  const choices = affixClassChoices(categories, affixes, 'poe2')
+  expect(choices.filter((c) => c.pending).map((c) => c.label)).toEqual(['한손 검', '양손 검', '단검', '덫'])
+  expect(choices.filter((c) => !c.pending)).toEqual([{ cls: 'Bow', label: '활' }])
+  const poe1 = affixClassChoices({ 'weapon.basedagger': '기본 단검', 'weapon.basesword': '기본 한손 검' }, affixes, 'poe1')
+  expect(poe1.find((c) => c.cls === 'Dagger')).toEqual({ cls: 'Dagger', label: '기본 단검' })
+  expect(poe1.some((c) => c.pending || c.cls === 'Trap')).toBe(false)
+})
 
 describe('classFromCategory', () => {
   it('구체 category 를 modifiers 파일명으로', () => {

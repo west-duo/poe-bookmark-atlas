@@ -24,7 +24,7 @@ import { attachTierChips, rowStatText } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
 import { readLiveTypeFilters } from './typeFilterDom.js'
 import { applyLiveTypeFilters, holdWhileAmbiguous } from '../lib/liveTypeFilters.js'
-import { classFromQuery, classTables } from '../lib/itemClass.js'
+import { affixClassChoices, classFromQuery, classTables, isPendingWeapon } from '../lib/itemClass.js'
 import { normalizeTradeText } from '../lib/statTextNorm.js'
 import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowTitles, AFFIX_CHIP_ICON } from './affix-picker.js'
 import { affixListFor, basesFor } from '../lib/affixList.js'
@@ -450,13 +450,14 @@ function pobEnsureStyle() {
     transition: background .15s ease, border-color .15s ease, color .15s ease,
                 transform .16s cubic-bezier(0.23, 1, 0.32, 1); }
   @media (hover: hover) and (pointer: fine) {
-    .ba-tier-chip:hover, .ba-tier-ask:hover {
+    .ba-tier-chip:hover, .ba-tier-ask:enabled:hover {
       border-color: rgba(167, 139, 250, 0.95); background: rgba(60, 48, 88, 0.95); color: #fff; }
   }
-  .ba-tier-chip:active, .ba-tier-ask:active { transform: scale(0.97); }
+  .ba-tier-chip:active, .ba-tier-ask:enabled:active { transform: scale(0.97); }
   .ba-tier-chip:focus-visible, .ba-tier-ask:focus-visible {
     outline: 2px solid #a78bfa; outline-offset: 1px; }
   .ba-tier-ask { border-style: dashed; }
+  .ba-tier-ask:disabled { cursor: default; color: #d4bfa6; }
   @media (prefers-reduced-motion: reduce) {
     .ba-tier-chip, .ba-tier-ask { transition-property: background, border-color, color; }
     .ba-tier-chip:active, .ba-tier-ask:active { transform: none; }
@@ -543,7 +544,7 @@ function pobEnsureStyle() {
     font: 600 11.5px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #cfc8e6; background: rgba(255,255,255,0.08); transition: background .15s ease, color .15s ease; }
   /* 양옆 열을 1fr 로 같게 두어 가운데 인형(방어구)이 창 한가운데에 온다 — 무기 영역(3열)이 보조 영역(2열)보다 넓어 치우쳤었다(2026-09-16). */
   .ba-affix-doll-body { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "weapon center offhand" "bottom bottom bottom";
-    align-items: start; gap: 10px 16px; padding: 2px 14px 14px; }
+    align-items: start; gap: 10px 16px; padding: 2px 14px 14px; max-height: 48vh; overflow-y: auto; }
   .ba-affix-doll-body[hidden] { display: none; }
   .ba-affix-doll-area { padding: 8px; border-radius: 10px; background: rgba(0,0,0,0.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); }
   .ba-affix-doll-area.is-weapon { grid-area: weapon; justify-self: center; align-self: stretch; }
@@ -604,12 +605,27 @@ function pobEnsureStyle() {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .ba-affix-slot svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: hover) and (pointer: fine) {
-    .ba-affix-slot:hover { background: rgba(167,139,250,0.12) !important; box-shadow: inset 0 0 0 1px rgba(167,139,250,0.5); color: #fff !important; }
+    .ba-affix-slot:where(:enabled):hover { background: rgba(167,139,250,0.12) !important; box-shadow: inset 0 0 0 1px rgba(167,139,250,0.5); color: #fff !important; }
   }
-  .ba-affix-slot:active { transform: scale(0.97); }
+  .ba-affix-slot:where(:enabled):active { transform: scale(0.97); }
+  .ba-affix-slot:disabled { cursor: default; gap: 2px; opacity: 1; color: #b7b1c8 !important; background: transparent !important;
+    box-shadow: none; border: 1px dashed rgba(183,177,200,0.35) !important; }
+  .ba-affix-slot:disabled svg { width: 16px; height: 16px; }
+  .ba-affix-slot:disabled small { font: 600 10px/1.2 system-ui, sans-serif; color: #d4bfa6; }
   .ba-affix-slot.is-on { background: rgba(167,139,250,0.26) !important; box-shadow: inset 0 0 0 1.5px rgba(196,181,253,0.85); color: #fff !important; }
   .ba-affix-slot:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
   @media (prefers-reduced-motion: reduce) { .ba-affix-slot:active { transform: none; } }
+  /* 좁은 창에서는 장비 영역을 다음 줄에 놓고, 장비창 안에서 스크롤해 네 준비중 칸까지 읽을 수 있게 한다. */
+  @media (max-width: 940px) {
+    .ba-affix-doll-body { grid-template-columns: auto auto; grid-template-areas: "weapon center" "offhand center" "bottom bottom";
+      justify-content: center; }
+    .ba-affix-pop .ba-affix-head { flex-wrap: wrap; gap: 6px 10px; }
+    .ba-affix-titles { flex-basis: 100%; }
+    .ba-affix-mode-btn, .ba-affix-tab { white-space: nowrap; }
+  }
+  @media (max-width: 680px) {
+    .ba-affix-doll-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "weapon" "center" "offhand" "bottom"; padding-inline: 8px; max-height: 38vh; }
+  }
   /* 베이스 칩 — 유형 칩 한 단 아래(주얼의 루비·에메랄드 …). 유형 칩보다 작고 시안 계열로 갈라 「유형 안의 선택」임을 보인다. */
   .ba-affix-bases { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: -2px 18px 10px; padding: 7px 8px; border-radius: 10px;
     background: rgba(92,195,242,0.06); box-shadow: inset 0 0 0 1px rgba(92,195,242,0.18); }
@@ -1477,7 +1493,7 @@ async function openAffixesFor(group, btn) {
   if (tierBaseMapLoading) await tierBaseMapLoading
   const ctx = tierContext()
   // 표에 목록이 없는 부위(PoE1 주얼 — 게임 데이터 결함으로 뺐다)는 「고르세요」 안내 대신 장비창을 펼친 채 연다
-  const itemClass = ctx.itemClass && affixTable[ctx.itemClass] ? ctx.itemClass : null
+  const itemClass = ctx.itemClass && !isPendingWeapon(ctx.itemClass, game) && affixTable[ctx.itemClass] ? ctx.itemClass : null
   const { ilvlMax } = ctx
   const existingIds = groupRowTitles(group)
     .map((title) => index.get(normalizeTradeText(rowStatText(title))))
@@ -1491,7 +1507,7 @@ async function openAffixesFor(group, btn) {
     title: label,
     subtitle: ilvlMax != null ? `아이템 레벨 ${ilvlMax} 이하 기준` : '아이템 레벨 상한 없음',
     list: listForClass(itemClass),
-    classes: affixClassChoices(),
+    classes: affixClassChoices(filterMap.options?.category, affixTable, game),
     currentClass: itemClass,
     listForClass,
     basesForClass: (cls) => basesFor(affixTable, cls),
@@ -1513,38 +1529,22 @@ async function openAffixesFor(group, btn) {
       // 유형은 그 고유의 유형으로, 희귀도는 「고유」로 **맞춘다**(비고유로 두면 결과가 비어 버린다).
       // 유형은 창을 연 때의 유형과 비교하지 않고 늘 보낸다 — 거래소가 이미 같으면 바꾸지 않는다(stat-adder)
       const typeFilters = { ...typeFiltersFor(unique.c ? [unique.c] : [], null), rarity: 'unique', forceRarity: true }
-      const misc = uniqueMiscFilters(items)
+      let misc = uniqueMiscFilters(items)
       const item = { name: unique.n, type: unique.b } // 아이템 검색칸 — 거래소 검색칸 선택지에 똑같은 것이 있을 때만 들어간다
-      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, { or: 1 }, { misc, item })
+      const token = groupToken(group)
+      const res = await requestAddStatFilters(token, picks, typeFilters, { or: 1 }, { misc, item })
+      if (misc && res.skipped?.some((s) => s.reason !== 'have')) {
+        // 부분 성공이면 MAIN은 아직 기타 필터를 바꾸지 않았다. 실제로 들어간 줄만 다시 판단한다.
+        misc = uniqueMiscFilters(items, res)
+        if (misc && !res.error) {
+          const applied = await requestAddStatFilters(token, [], null, null, { misc })
+          res.misced = applied.misced ?? []
+        }
+      }
       LOG('속성 목록(고유) — 넣기', JSON.stringify({ unique: unique.n, named: !!res.named, added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], misced: res.misced ?? [], error: res.error ?? null }))
       panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, orMin: { or: 1 }, misc, item }, label))
     },
   })
-}
-
-/**
- * 속성 목록 위쪽 유형 칩 — 표에 목록이 있는 유형만, 거래소 유형 드롭다운 순서·이름 그대로.
- * 이름은 거래소가 준 표시 텍스트라 번역하지 않는다(전역 §30). 필터 목록이 아직 없으면 칩을 띄우지 않는다.
- */
-function affixClassChoices() {
-  const out = []
-  const seen = new Set()
-  const { classByCategory, unreleased } = classTables(game)
-  for (const [categoryId, text] of Object.entries(filterMap.options?.category ?? {})) {
-    const cls = classByCategory[categoryId]
-    if (!cls || seen.has(cls) || !affixTable?.[cls] || unreleased.has(cls)) continue
-    seen.add(cls)
-    out.push({ cls, label: text })
-  }
-  // 거래소 유형 드롭다운에 하나만 고르는 항목이 없는 부위(PoE1 플라스크 넷) — 이름은 빌드가 실은 게임 표기(n)다(§30)
-  if (Object.keys(filterMap.options?.category ?? {}).length) {
-    for (const [cls, entry] of Object.entries(affixTable ?? {})) {
-      if (seen.has(cls) || unreleased.has(cls) || typeof entry?.n !== 'string') continue
-      seen.add(cls)
-      out.push({ cls, label: entry.n })
-    }
-  }
-  return out
 }
 
 /**
@@ -1595,15 +1595,15 @@ function addResultMessage(res, label) {
   const created = Array.isArray(res?.created) ? res.created : []
   const spread = created.length || (Array.isArray(res?.roles) && res.roles.some((r) => r !== 'here'))
   if (added) parts.push(`속성 ${added}개를 ${spread ? '넣었어요' : `${label}에 넣었어요`}.${valued ? ` ${valued}개는 고른 값까지 채웠어요.` : ' 값은 티어 칩으로 고르세요.'}`)
-  if (created.includes('and')) parts.push('필수 조건은 새 「모두 만족」 그룹에 넣었어요.')
+  if (created.includes('and')) parts.push('필수 조건용 「모두 만족」 그룹을 만들었어요.')
   // 고유 모드 — 문구가 같은 조건 둘을 「둘 중 하나」로 넣은 줄은 줄마다 개수 그룹을 하나씩 만든다(stat-adder 가 'alt' 로 알린다)
   const altGroups = created.filter((c) => c === 'alt').length
   const orGroups = created.filter((c) => c === 'or').length
   const mins = Object.values(res?.orMin ?? {})
   const minText = mins.length && mins.every((n) => n === mins[0]) ? `(최소 ${mins[0]})` : ''
-  if (orGroups > 1) parts.push(`후보 조건은 접두어·접미어로 나눠 새 「개수${minText}」 그룹 ${orGroups}개에 넣었어요.`)
-  else if (orGroups) parts.push(`후보 조건은 새 「개수${minText}」 그룹에 넣었어요.`)
-  if (altGroups) parts.push(`문구가 같은 조건이 둘인 속성 ${altGroups}개는 「둘 중 하나」로 새 「개수(최소 1)」 그룹에 넣었어요.`)
+  if (orGroups > 1) parts.push(`접두어·접미어 후보용 「개수${minText}」 그룹 ${orGroups}개를 만들었어요.`)
+  else if (orGroups) parts.push(`후보 조건용 「개수${minText}」 그룹을 만들었어요.`)
+  if (altGroups) parts.push(`문구가 같은 조건의 후보용 「개수(최소 1)」 그룹 ${altGroups}개를 만들었어요.`)
   if (have) parts.push(`${have}개는 이미 그 그룹에 있어서 뺐어요.`)
   if (refused) parts.push(`${refused}개는 거래소가 받지 않았어요.`)
   if (over) parts.push(`한 번에 넣을 수 있는 수를 넘어 ${over}개는 넣지 못했어요 — 나눠서 다시 넣어 주세요.`)
@@ -1618,6 +1618,10 @@ function addResultMessage(res, label) {
   // 고유 모드 — 아이템 검색칸. 거래소 검색칸 선택지에 없으면(새 고유·이름이 바뀐 고유) 직접 골라 달라고 한다
   if (res?.item?.name) {
     parts.push(res.named ? `아이템 검색칸도 맞췄어요 — 「${res.item.name}」.` : `아이템 검색칸에서 「${res.item.name}」 선택지를 찾지 못했어요 — 직접 골라 주세요.`)
+  }
+  if (res?.misc && res.error) {
+    parts.push('모든 속성을 넣지 못해 기타 필터는 기존 설정으로 뒀어요.')
+    return parts.join(' ')
   }
   // 바알 함양 줄을 골랐으면 기타 필터 「함양된 바알 고유: 예」 — 거래소 화면에서 그 필터를 못 찾았으면 직접 켜 달라고 한다
   if (res?.misc?.mutated) {

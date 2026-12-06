@@ -27,6 +27,7 @@ const ICON = {
   Quiver: 'M8 9h8v12H8zM10 9V3M14 9V4M9 5l1-2 1 2M13 6l1-2 1 2',
   Bow: 'M7 3c8 3 8 15 0 18M7 3v18M4 12h12',
   Crossbow: 'M4 9c5-3 11-3 16 0M12 6v15M9 21h6M4 9l8 4 8-4',
+  Trap: 'M3 17h18M4 8l1 6 4 3h6l4-3 1-6-4 4-1-4-3 5-3-5-1 4z',
   Spear: 'M4 20 16 8M16 8l4-5-5 1z',
   Warstaff: 'M5 21 19 3M7 17l2 2M15 5l2 2',
   One_Hand_Mace: 'M5 19l7-7M15 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
@@ -67,7 +68,7 @@ export const DOLL_LAYOUT = {
   // 묶음 안에서는 같은 계열끼리 한 줄: 원거리 → 한손 → 양손. 출시 전 유형(클로·검·도끼 등)도 제 계열 줄에 둔다.
   weapon: [
     { key: 'martial', title: '무도 무기', rows: [
-      ['Bow', 'Crossbow'],
+      ['Bow', 'Crossbow', 'Trap'],
       ['Spear', 'One_Hand_Mace', 'Claw', 'Dagger', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword', 'One_Hand_Axe', 'Flail'],
       ['Two_Hand_Mace', 'Warstaff', 'Talisman', 'Two_Hand_Sword', 'Two_Hand_Axe'],
     ] },
@@ -103,7 +104,7 @@ function icon(doc, cls) {
 /**
  * 장비창 모양 유형 선택기를 만든다.
  * @param {Document} doc
- * @param {Array<{cls:string,label:string}>} classes 고를 수 있는 유형(표에 목록이 있는 것만, 이름은 거래소 표기)
+ * @param {Array<{cls:string,label:string,pending?:boolean}>} classes 장비창에 보일 유형. 준비중인 칸은 선택할 수 없다.
  * @param {{onPick:(cls:string)=>void, game?:'poe1'|'poe2'}} ctx  game — PoE1 에는 호신부가 없어 플라스크 영역 이름이 다르다
  * @returns {{el:HTMLElement, buttons:HTMLButtonElement[], setCurrent:(cls:string|null)=>void, setOpen:(open:boolean)=>void, isOpen:()=>boolean}}
  */
@@ -128,8 +129,15 @@ export function buildTypeDoll(doc, classes, { onPick, game = 'poe2' }) {
     label.textContent = short
     if (short !== c.label) b.title = c.label
     b.append(icon(doc, cls), label)
-    b.addEventListener('click', () => onPick(cls))
-    buttons.push(b)
+    if (c.pending) {
+      b.disabled = true
+      const status = doc.createElement('small')
+      status.textContent = '준비중'
+      b.appendChild(status)
+    } else {
+      b.addEventListener('click', () => onPick(cls))
+      buttons.push(b)
+    }
     return b
   }
   // 영역 제목은 칩이다 — 영역마다 색이 달라 무기·방어구·보조 … 가 한눈에 갈린다(사용자 요청 2026-09-16)
