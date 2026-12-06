@@ -69,7 +69,7 @@ export const DOLL_LAYOUT = {
   weapon: [
     { key: 'martial', title: '무도 무기', groups: [
       { label: '한손 무기', classes: ['Spear', 'One_Hand_Mace', 'Claw', 'Dagger', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword', 'One_Hand_Axe', 'Flail'] },
-      { label: '양손 무기', classes: ['Two_Hand_Mace', 'Warstaff', 'Talisman', 'Bow', 'Crossbow', 'Trap', 'Two_Hand_Sword', 'Two_Hand_Axe'] },
+      { label: '양손 무기', classes: ['Bow', 'Crossbow', 'Trap', 'Two_Hand_Mace', 'Two_Hand_Sword', 'Two_Hand_Axe', 'Warstaff', 'Talisman'] },
     ] },
     // 룬 단검(PoE1)은 시전자 무기로 둔다 — 마법봉·셉터와 같은 주문 계열 속성이 붙는다
     { key: 'caster', title: '마법 무기', groups: [{ classes: ['Wand', 'Sceptre', 'Rune_Dagger', 'Staff'] }] },

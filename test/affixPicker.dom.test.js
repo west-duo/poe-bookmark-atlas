@@ -662,7 +662,7 @@ describe('openAffixPopover', () => {
       expect(hands.map((hand) => hand.querySelector('legend').textContent)).toEqual(['한손 무기', '양손 무기'])
       expect(hands.map((hand) => [...hand.querySelectorAll('button')].map((b) => b.dataset.cls))).toEqual([
         ['Spear', 'One_Hand_Mace', 'Dagger', 'One_Hand_Sword'],
-        ['Two_Hand_Mace', 'Warstaff', 'Talisman', 'Bow', 'Crossbow', 'Trap', 'Two_Hand_Sword'],
+        ['Bow', 'Crossbow', 'Trap', 'Two_Hand_Mace', 'Two_Hand_Sword', 'Warstaff', 'Talisman'],
       ])
       const slots = [...el.querySelectorAll('.ba-affix-slot:disabled')]
       expect(slots.map((s) => s.querySelector('span').textContent).sort()).toEqual(['한손 검', '양손 검', '단검', '덫'].sort())
