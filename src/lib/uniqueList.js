@@ -120,7 +120,7 @@ const byName = (a, b) => a.n.localeCompare(b.n, 'ko')
  * 고유 목록 — 검색어가 없으면 그 유형의 고유만, 있으면 **모든 유형**에서 찾는다(이름으로 찾는 사람이 유형을 먼저 고르지 않는다).
  * 검색은 속성 목록과 같은 감각이다: 띄어 쓴 조각마다 이름·베이스·속성 문구 어딘가에 있으면 맞는다(순서 무관, 공백 무시).
  * 「함양」(PoE1 은 「삿된」) 조각은 변이 속성이 있는 고유에 맞는다.
- * 정렬: 지금 유형 → 이름이 맞는 것 → 가나다.
+ * 정렬: 지금 유형 → 이름 → 본래 속성까지 일치 → 타락 후보까지 일치 → 가나다.
  * @param {{u:Array<object>}|null} table
  * @param {string} term
  * @param {string|null} cls
@@ -132,17 +132,21 @@ export function findUniques(table, term, cls, mutationWord = '함양', corruptio
   const all = Array.isArray(table?.u) ? table.u : []
   const parts = String(term ?? '').toLowerCase().split(/\s+/).map((p) => p.replace(/^~+/, '')).filter(Boolean)
   if (!parts.length) return all.filter((e) => cls && e.c === cls).sort(byName)
+  const intrinsicHits = new Set()
   const hits = all.filter((e) => {
     // was — 매물 관찰로 무작위 풀이 된 줄의 원래 문구(「시작 지점」 · 「칼구르」로도 찾게)
     const hay = norm([e.n, e.b, ...LINE_KINDS.flatMap((k) => (e[k] ?? []).flatMap((l) => [l.t, l.was ?? ''])), e.m?.length ? mutationWord : ''].join(' '))
     const missing = parts.filter((p) => !hay.includes(p))
-    if (!missing.length) return true
+    if (!missing.length) {
+      intrinsicHits.add(e)
+      return true
+    }
     if (!corruptionForUnique) return false
     const corruption = norm(corruptionForUnique(e).map((line) => line.t).join(' '))
     return missing.every((p) => corruption.includes(p))
   })
   const nameHit = (e) => parts.every((p) => norm(e.n).includes(norm(p)))
-  return hits.sort((a, b) => (b.c === cls) - (a.c === cls) || nameHit(b) - nameHit(a) || byName(a, b))
+  return hits.sort((a, b) => (b.c === cls) - (a.c === cls) || nameHit(b) - nameHit(a) || intrinsicHits.has(b) - intrinsicHits.has(a) || byName(a, b))
 }
 
 /** 표 항목의 유일한 표식 — 이름이 같은 고유가 베이스만 다를 수 있어 둘을 잇는다. */

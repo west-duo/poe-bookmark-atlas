@@ -7,6 +7,7 @@
 // 컨테이너인가"(최소 입력칸이 둘 이상인가) 판정으로 막는다.
 
 import { tiersFor } from '../lib/statTiers.js'
+import { isPendingWeapon } from '../lib/itemClass.js'
 import { setInputValue } from './setInputValue.js'
 import { bindPageTip } from './page-tip.js'
 
@@ -113,11 +114,11 @@ function makeChipButton(tier, fill) {
   return btn
 }
 
-function makeAskButton() {
+function makeClassButton(text) {
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = ASK_CLASS
-  btn.textContent = '부위?'
+  btn.textContent = text
   return btn
 }
 
@@ -186,10 +187,16 @@ export function attachTierChips(root, ctx) {
 
       if (!statId) { seen.noStatId += 1; continue }
 
+      if (isPendingWeapon(itemClass)) {
+        const pending = makeClassButton('준비중')
+        pending.disabled = true
+        host.appendChild(pending)
+        continue
+      }
       const { status, tiers, fill } = tiersFor({ table, itemClass, statId, ilvlMax })
 
       if (status === 'no-class') {
-        const askBtn = makeAskButton()
+        const askBtn = makeClassButton('부위?')
         askBtn.addEventListener('click', (e) => {
           e.preventDefault()
           e.stopPropagation()

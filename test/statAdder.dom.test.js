@@ -151,6 +151,35 @@ describe('stat-adder — 고유 아이템 기타 필터', () => {
     expect(calls).toEqual([['corrupted', { option: null }]])
   })
 
+  it.each(['unknown', 'rejected'])('거래소가 타락 능력치를 받지 않으면(%s) 기존 기타 필터를 보존한다', async (reason) => {
+    const { state, calls } = miscGroup('false')
+    const id = 'enchant.stat_1'
+    const home = document.querySelector('[data-ba-group-token="gmisc001"]').__vue__
+    if (reason === 'rejected') {
+      home.availableOptionsFlat[id] = { id }
+      const select = home.selectFilter
+      home.selectFilter = (item) => { if (item.id !== id) select(item) }
+    }
+    const response = nextReply('partial')
+    send({ ...req('partial', 'gmisc001', [{ id: 'explicit.stat_1' }, { id }]), misc: { corrupted: 'true' } })
+    expect(await response).toMatchObject({ added: ['explicit.stat_1'], skipped: [{ id, reason }], misced: [] })
+    expect(state.filters.corrupted.option).toBe('false')
+    expect(calls).toEqual([])
+  })
+
+  it('거래소가 선택형 조건을 기본 id와 옵션으로 나눠 저장해도 같은 행을 확인한다', async () => {
+    miscGroup('false')
+    const home = document.querySelector('[data-ba-group-token="gmisc001"]').__vue__
+    const id = 'explicit.stat_1|8'
+    home.availableOptionsFlat[id] = { id }
+    const filters = home.$store.state.persistent.stats[0].filters
+    home.selectFilter = () => filters.push({ id: 'explicit.stat_1', value: { option: 8 } })
+    const response = nextReply('option')
+    send({ ...req('option', 'gmisc001', [{ id, value: { min: 3 } }, { id }]), misc: { mutated: 'true' } })
+    expect(await response).toMatchObject({ added: [id], skipped: [{ id, reason: 'have' }], misced: ['mutated'] })
+    expect(filters[0].value).toEqual({ option: 8, min: 3 })
+  })
+
   it('함양과 타락을 섞어 후보로 넣으면 각각의 제외 조건만 푼다', async () => {
     const { calls } = miscGroup('false')
     expect((await apply({ relaxMutated: true, relaxCorrupted: true })).misced).toEqual(['mutated', 'corrupted'])

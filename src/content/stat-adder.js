@@ -204,10 +204,8 @@
       const home = el && allVms().find((v) => (v === el.__vue__ || v.$el === el) && typeof v.selectFilter === 'function')
       if (!home) return reply('no-group')
       // 유형을 먼저 정한다 — 능력치 행이 생길 때 티어 칩이 새 유형 기준으로 뜬다
-      // 아이템(검색칸) → 유형 → 기타 순 — 능력치 행이 생길 때 티어 칩이 새 아이템·유형 기준으로 뜬다
       try { named = applyItem(d.item) } catch (_) { named = false }
       try { typed = applyTypeFilters(d.typeFilters) } catch (_) { typed = [] }
-      try { misced = await applyMiscFilters(d.misc) } catch (_) { misced = [] }
 
       // 역할별 대상 그룹 — 필요할 때 한 번만 정한다(같은 요청에서 「필수」 여럿이 새 그룹 하나로 모이게).
       const targets = new Map()
@@ -265,16 +263,22 @@
           const g = statsOf(vm)[vm.group.id]
           return g && Array.isArray(g.filters) ? g.filters : []
         }
-        if (filtersNow().some((f) => f && f.id === id)) { skipped.push({ id, reason: 'have' }); continue }
+        const [statId, option] = id.split('|')
+        const matches = (f) => f && (f.id === id || (option !== undefined && f.id === statId && String(f.value?.option) === option))
+        if (filtersNow().some(matches)) { skipped.push({ id, reason: 'have' }); continue }
         vm.selectFilter({ id })
+        await Promise.resolve()
+        const index = filtersNow().findIndex(matches)
+        if (index < 0) { skipped.push({ id, reason: 'rejected' }); continue }
         added.push(id)
         const value = cleanValue(item.value)
         if (!value || typeof vm.updateFilter !== 'function') continue
-        // 방금 넣은 행의 위치 — 뒤에서부터 찾는다(같은 id 는 위에서 막았다).
-        const index = filtersNow().map((f) => f && f.id).lastIndexOf(id)
-        if (index < 0) continue
-        vm.updateFilter(index, value)
+        vm.updateFilter(index, { ...filtersNow()[index].value, ...value })
         valued.push(id)
+      }
+      // 요청한 속성을 넣지 못했으면 기존 검색의 타락·함양 설정을 보존한다.
+      if (!skipped.some((item) => item.reason !== 'have')) {
+        try { misced = await applyMiscFilters(d.misc) } catch (_) { misced = [] }
       }
       reply()
     } catch (_) {

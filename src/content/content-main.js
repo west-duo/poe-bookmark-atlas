@@ -450,13 +450,14 @@ function pobEnsureStyle() {
     transition: background .15s ease, border-color .15s ease, color .15s ease,
                 transform .16s cubic-bezier(0.23, 1, 0.32, 1); }
   @media (hover: hover) and (pointer: fine) {
-    .ba-tier-chip:hover, .ba-tier-ask:hover {
+    .ba-tier-chip:hover, .ba-tier-ask:enabled:hover {
       border-color: rgba(167, 139, 250, 0.95); background: rgba(60, 48, 88, 0.95); color: #fff; }
   }
-  .ba-tier-chip:active, .ba-tier-ask:active { transform: scale(0.97); }
+  .ba-tier-chip:active, .ba-tier-ask:enabled:active { transform: scale(0.97); }
   .ba-tier-chip:focus-visible, .ba-tier-ask:focus-visible {
     outline: 2px solid #a78bfa; outline-offset: 1px; }
   .ba-tier-ask { border-style: dashed; }
+  .ba-tier-ask:disabled { cursor: default; color: #d4bfa6; }
   @media (prefers-reduced-motion: reduce) {
     .ba-tier-chip, .ba-tier-ask { transition-property: background, border-color, color; }
     .ba-tier-chip:active, .ba-tier-ask:active { transform: none; }
@@ -1283,7 +1284,7 @@ let tierBaseMap = null
 let tierBaseMapLoading = null
 function tierItemClass(query) {
   const cls = classFromQuery(query, tierBaseMap, game)
-  if (cls) return isPendingWeapon(cls, game) ? null : cls
+  if (cls) return cls
   // 이름은 있는데 이름표가 아직 없다 → 그때 한 번 불러온다. 이번 회차는 부위 미상으로 두고
   // 다음 화면 감시에서 판정한다(statMap 을 기다리는 방식과 같다).
   // 실패하면 재시도하지 않는다 — 페이지를 새로 열면 복구된다. 매 회차 재시도는 낭비다.
@@ -1492,7 +1493,7 @@ async function openAffixesFor(group, btn) {
   if (tierBaseMapLoading) await tierBaseMapLoading
   const ctx = tierContext()
   // 표에 목록이 없는 부위(PoE1 주얼 — 게임 데이터 결함으로 뺐다)는 「고르세요」 안내 대신 장비창을 펼친 채 연다
-  const itemClass = ctx.itemClass && affixTable[ctx.itemClass] ? ctx.itemClass : null
+  const itemClass = ctx.itemClass && !isPendingWeapon(ctx.itemClass, game) && affixTable[ctx.itemClass] ? ctx.itemClass : null
   const { ilvlMax } = ctx
   const existingIds = groupRowTitles(group)
     .map((title) => index.get(normalizeTradeText(rowStatText(title))))
@@ -1608,6 +1609,10 @@ function addResultMessage(res, label) {
   // 고유 모드 — 아이템 검색칸. 거래소 검색칸 선택지에 없으면(새 고유·이름이 바뀐 고유) 직접 골라 달라고 한다
   if (res?.item?.name) {
     parts.push(res.named ? `아이템 검색칸도 맞췄어요 — 「${res.item.name}」.` : `아이템 검색칸에서 「${res.item.name}」 선택지를 찾지 못했어요 — 직접 골라 주세요.`)
+  }
+  if (res?.misc && (refused || over || res.error)) {
+    parts.push('모든 속성을 넣지 못해 기타 필터는 기존 설정으로 뒀어요.')
+    return parts.join(' ')
   }
   // 바알 함양 줄을 골랐으면 기타 필터 「함양된 바알 고유: 예」 — 거래소 화면에서 그 필터를 못 찾았으면 직접 켜 달라고 한다
   if (res?.misc?.mutated) {
