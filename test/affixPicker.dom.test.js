@@ -650,11 +650,20 @@ describe('openAffixPopover', () => {
 
   describe('장비창 모양 유형 선택', () => {
     it.each(['normal', 'unique'])('%s 모드에서 준비중 칸은 속성 목록이나 검색 조건을 열지 않는다', (startMode) => {
-      const classes = affixClassChoices({ 'weapon.bow': '활' }, { Bow: {} }, 'poe2')
+      const classes = affixClassChoices({ 'weapon.bow': '활' }, {
+        Bow: {}, Crossbow: { n: '석궁' }, Spear: { n: '창' }, One_Hand_Mace: { n: '한손 철퇴' },
+        Two_Hand_Mace: { n: '양손 철퇴' }, Warstaff: { n: '육척봉' }, Talisman: { n: '부적' },
+      }, 'poe2')
       const listForClass = vi.fn(() => list)
       const onAddUnique = vi.fn()
       const uniques = { u: [{ n: '미래의 단검', b: '단검', c: 'Dagger' }, { n: '시험 활', b: '활', c: 'Bow' }] }
       const { el } = open({ classes, startMode, listForClass, uniques, onAddUnique })
+      const hands = [...el.querySelectorAll('[data-sub="martial"] fieldset')]
+      expect(hands.map((hand) => hand.querySelector('legend').textContent)).toEqual(['한손 무기', '양손 무기'])
+      expect(hands.map((hand) => [...hand.querySelectorAll('button')].map((b) => b.dataset.cls))).toEqual([
+        ['Spear', 'One_Hand_Mace', 'Dagger', 'One_Hand_Sword'],
+        ['Bow', 'Crossbow', 'Trap', 'Two_Hand_Mace', 'Two_Hand_Sword', 'Warstaff', 'Talisman'],
+      ])
       const slots = [...el.querySelectorAll('.ba-affix-slot:disabled')]
       expect(slots.map((s) => s.querySelector('span').textContent).sort()).toEqual(['한손 검', '양손 검', '단검', '덫'].sort())
       for (const slot of slots) {
@@ -691,10 +700,10 @@ describe('openAffixPopover', () => {
       expect(el.querySelectorAll('.ba-affix-slot[data-cls="Ring"]')).toHaveLength(1)
       expect(areaOf(el, 'LifeFlask')).toEqual(['is-flask'])
       expect(areaOf(el, 'Jewel')).toEqual(['is-jewel'])
-      // 무기는 무도·마법 두 묶음, 계열마다 한 줄(원거리 → 한손 → 양손)
+      // 무도 무기는 한손·양손 순서, 마법 무기는 기존 한 묶음이다.
       const subs = [...el.querySelectorAll('.is-weapon .ba-affix-doll-sub')]
       expect(subs.map((x) => [x.querySelector('.ba-affix-doll-subchip').textContent, [...x.querySelectorAll('.ba-affix-doll-slots')].map((g) => [...g.children].map((c) => c.dataset.cls).join(','))]))
-        .toEqual([['무도 무기', ['Bow', 'Spear']], ['마법 무기', ['Wand']]])
+        .toEqual([['무도 무기', ['Spear', 'Bow']], ['마법 무기', ['Wand']]])
       expect([...el.querySelectorAll('.ba-affix-doll-chip')].map((c) => c.textContent)).toEqual(['방어구', '장신구', '보조', '플라스크 · 호신부', '주얼', '기타'])
       expect(areaOf(el, 'Relic')).toEqual(['is-other'])
       expect(el.querySelector('.ba-affix-doll-bottom .is-flask')).not.toBeNull()
@@ -709,7 +718,7 @@ describe('openAffixPopover', () => {
       const { el } = open({ classes: poe1, currentClass: null, listForClass: () => list, game: 'poe1' })
       const subs = [...el.querySelectorAll('.is-weapon .ba-affix-doll-sub')]
       expect(subs.map((x) => [...x.querySelectorAll('.ba-affix-slot')].map((c) => c.dataset.cls)))
-        .toEqual([['Bow', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword'], ['Wand', 'Rune_Dagger']])
+        .toEqual([['One_Hand_Sword', 'Thrusting_One_Hand_Sword', 'Bow'], ['Wand', 'Rune_Dagger']])
       expect(areaOf(el, 'HybridFlask')).toEqual(['is-flask'])
       expect(el.querySelector('.is-flask .ba-affix-doll-chip').textContent).toBe('플라스크')
       // 팅크가 있으면 플라스크 묶음에 들어가고 묶음 이름에 붙는다
@@ -720,6 +729,12 @@ describe('openAffixPopover', () => {
       const sword = el.querySelector('.ba-affix-slot[data-cls="One_Hand_Sword"]')
       expect([sword.textContent, sword.title]).toEqual(['한손 검', '기본 한손 검'])
       expect(el.querySelector('.ba-affix-slot[data-cls="Bow"]').title).toBe('')
+    })
+
+    it('양손 무기만 있을 때는 빈 한손 묶음을 만들지 않는다', () => {
+      const { el } = open({ classes: [{ cls: 'Bow', label: '활' }], currentClass: null, listForClass: () => list })
+      const legends = [...el.querySelectorAll('.is-weapon legend')]
+      expect(legends.map((legend) => legend.textContent)).toEqual(['양손 무기'])
     })
 
     it('고른 칸만 켜진다', () => {
