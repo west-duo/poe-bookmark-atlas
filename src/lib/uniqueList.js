@@ -7,6 +7,44 @@
 //         p?: [{t, id?, alt?, all?, v?}] 무작위 풀(all = 두 줄짜리 속성의 조건 둘), r?: 무작위로 붙는 개수,
 //         o?: 1(빌드 때 거래소 매물에서 본 속성), was?: 목록에 고정처럼 적혀 있던 변형 문구 }
 
+import { displayText } from './uniqueObserved.js'
+
+/** 고른 PoE2 고유의 타락 후보. 거래소 조건과 값은 비고유 속성 목록과 같은 부위 표에서 읽는다. */
+export function uniqueCorruptionLines(entry, { affixes, statMap, ilvlMax = null }) {
+  const gear = affixes?.[entry?.c]
+  if (!gear) return []
+  const base = gear.b?.find((b) => b.n === entry.b)
+  const lines = []
+  // xc는 티어 칩에 실리지 않는 타락(면역 등)이다. 두 목록 모두 같은 베이스의 타락 풀을 쓴다.
+  for (const [id, mod] of Object.entries({ ...gear.x, ...gear.xc })) {
+    if (base && !base.k?.x?.includes(id)) continue
+    if (mod.bases && !mod.bases.includes(entry.b)) continue
+    const rows = mod.r.filter((r) => ilvlMax == null || r.l <= ilvlMax)
+    const text = statMap?.[id]
+    if (!rows.length || typeof text !== 'string') continue
+    const v = rows.every((r) => r.v?.length) ? rows[0].v.map((_, i) => {
+      const values = rows.flatMap((r) => r.v[i])
+      return [Math.min(...values), Math.max(...values)]
+    }) : null
+    lines.push({ id, t: displayText(text, v), v, valued: text.includes('#') })
+  }
+  return lines
+}
+
+/** 필수 타락은 타락 매물로 좁힌다. 후보는 같은 개수 그룹에 다른 조건도 들어갈 수 있다. */
+export function uniqueMiscFilters(items) {
+  const misc = {}
+  if (items.some((item) => item.mutated)) {
+    const needsMutation = items.some((item) => item.mutated && item.role !== 'or')
+      || !items.some((item) => !item.mutated && item.role === 'or')
+    if (needsMutation) misc.mutated = 'true'
+    else misc.relaxMutated = true
+  }
+  if (items.some((item) => item.corrupted && item.role === 'and')) misc.corrupted = 'true'
+  else if (items.some((item) => item.corrupted)) misc.relaxCorrupted = true
+  return Object.keys(misc).length ? misc : null
+}
+
 /** 줄 종류 — 기본 속성 · 고정 속성 · 바알 함양 속성 · 함양판에 적힌 고정 속성 */
 export const LINE_KINDS = ['i', 'f', 'm', 'mf']
 // 넣는 쪽(stat-adder.js ID_RE)이 받는 조건 id 모양 — 이 밖의 것은 고르게 두면 조용히 빠진다.
@@ -34,7 +72,7 @@ export function lineState(line, kind) {
   if (!line.id) return line.alt?.length && line.alt.every((id) => TRADE_ID.test(id)) ? 'alt' : 'none'
   if (!TRADE_ID.test(line.id)) return 'none'
   if (line.id.includes('|') && !line.pool) return 'option'
-  if (kind !== 'm' && isConstant(line)) return 'const'
+  if (kind !== 'm' && kind !== 'corrupted' && isConstant(line)) return 'const'
   return 'ok'
 }
 
@@ -87,16 +125,21 @@ const byName = (a, b) => a.n.localeCompare(b.n, 'ko')
  * @param {string} term
  * @param {string|null} cls
  * @param {string} [mutationWord] 변이 속성이 있는 고유에 맞는 검색 조각(mutationWords(game).short)
+ * @param {(entry:object)=>object[]} [corruptionForUnique] 같은 베이스·레벨에서 화면에 표시할 타락 줄
  * @returns {Array<object>} 표 항목
  */
-export function findUniques(table, term, cls, mutationWord = '함양') {
+export function findUniques(table, term, cls, mutationWord = '함양', corruptionForUnique) {
   const all = Array.isArray(table?.u) ? table.u : []
   const parts = String(term ?? '').toLowerCase().split(/\s+/).map((p) => p.replace(/^~+/, '')).filter(Boolean)
   if (!parts.length) return all.filter((e) => cls && e.c === cls).sort(byName)
   const hits = all.filter((e) => {
     // was — 매물 관찰로 무작위 풀이 된 줄의 원래 문구(「시작 지점」 · 「칼구르」로도 찾게)
     const hay = norm([e.n, e.b, ...LINE_KINDS.flatMap((k) => (e[k] ?? []).flatMap((l) => [l.t, l.was ?? ''])), e.m?.length ? mutationWord : ''].join(' '))
-    return parts.every((p) => hay.includes(norm(p)))
+    const missing = parts.filter((p) => !hay.includes(p))
+    if (!missing.length) return true
+    if (!corruptionForUnique) return false
+    const corruption = norm(corruptionForUnique(e).map((line) => line.t).join(' '))
+    return missing.every((p) => corruption.includes(p))
   })
   const nameHit = (e) => parts.every((p) => norm(e.n).includes(norm(p)))
   return hits.sort((a, b) => (b.c === cls) - (a.c === cls) || nameHit(b) - nameHit(a) || byName(a, b))

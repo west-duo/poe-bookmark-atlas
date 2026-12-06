@@ -11,7 +11,9 @@ import { groupByCategory } from '../lib/affixCategory.js'
 import { bindPageTip, hidePageTip } from './page-tip.js'
 import { buildTypeDoll } from './affix-type-doll.js'
 import { createUniquePane } from './unique-pane.js'
+import { createAffixBand, el } from './affix-picker-dom.js'
 import { mutationWords } from '../lib/mutationWords.js'
+import { uniqueMiscFilters } from '../lib/uniqueList.js'
 
 export const AFFIX_BTN_CLASS = 'ba-affix-btn'
 export const AFFIX_POP_CLASS = 'ba-affix-pop'
@@ -184,12 +186,13 @@ const TABS = [
  *   emphasis — 하단 안내·선택 요약을 강조하고 바뀔 때 짧게 움직인다(기본 켬, 패널 ⚙ 설정에서 끈다)
  * @param {'poe1'|'poe2'} [args.game] 종류 묶음 이름의 게임 표기(PoE1 에는 정신력·호신부가 없다)
  * @param {{u:object[]}|null} [args.uniques] 고유 아이템 속성 표(uniqueMods) — 있으면 머리에 「비고유 | 고유」 전환이 생긴다
+ * @param {(entry:object)=>object[]} [args.corruptionForUnique] 고른 고유의 베이스에 맞는 타락 속성 줄
  * @param {'normal'|'unique'} [args.startMode] 처음 보일 모드 — 지금 검색이 고유 검색이면 부르는 쪽이 'unique' 로 연다
- * @param {(sel:{unique:object, items:Array<{id:string, value:{min?:number,max?:number}|null, role:'and'|'or', mutated:boolean}>})=>Promise<void>|void} [args.onAddUnique]
+ * @param {(sel:{unique:object, items:Array<{id:string, value:{min?:number,max?:number}|null, role:string, mutated:boolean, corrupted:boolean}>})=>Promise<void>|void} [args.onAddUnique]
  * @param {(entry:object, opts?:{fresh?:boolean})=>Promise<{status:'ok'|'empty'|'rate'|'error', data?:object, at?:number, wait?:number}>} [args.observeUnique]
  *   「매물에서 속성 더 찾기」 — 없으면 단추를 그리지 않는다
  */
-export function openAffixPopover({ anchor, title, subtitle, list, classes = [], currentClass = null, listForClass, basesForClass, onAdd, prefs = {}, onPrefs, uniques = null, startMode = 'normal', onAddUnique, observeUnique = null, game = 'poe2' }) {
+export function openAffixPopover({ anchor, title, subtitle, list, classes = [], currentClass = null, listForClass, basesForClass, onAdd, prefs = {}, onPrefs, uniques = null, corruptionForUnique, startMode = 'normal', onAddUnique, observeUnique = null, game = 'poe2' }) {
   // 사용자 설정 — 창을 닫았다 열어도 남는다(부르는 쪽이 저장한다)
   //   baseByClass  유형마다 마지막에 고른 베이스(주얼 → 루비 …)
   const settings = { baseByClass: { ...(prefs.baseByClass ?? {}) }, emphasis: prefs.emphasis !== false }
@@ -236,8 +239,6 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   closeBtn.setAttribute('aria-label', '닫기')
   // 「비고유 | 고유」 — 고유는 속성이 아이템마다 정해져 있어 목록 짜임이 다르다(시안 B: 이름 목록 + 상세, 사용자 결정 2026-09-23)
   const canUnique = !!uniques && typeof onAddUnique === 'function'
-  // 변이 줄(PoE2 바알 함양 · PoE1 삿된)이 표에 없으면 안내에 「빨간 줄」 이야기를 하지 않는다
-  const hasMutated = canUnique && (uniques.u ?? []).some((e) => e?.m?.length)
   const MW = mutationWords(game)
   let mode = canUnique && startMode === 'unique' ? 'unique' : 'normal'
   const modeSeg = el(doc, 'div', 'ba-affix-mode')
@@ -262,7 +263,10 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   if (canUnique) head.append(modeSeg)
   head.append(tabs, searchWrap, closeBtn)
   pop.appendChild(head)
-  const uniquePane = canUnique ? createUniquePane(doc, { table: uniques, onChange: () => refresh(), observe: observeUnique, game }) : null
+  const uniquePane = canUnique ? createUniquePane(doc, {
+    table: uniques, onChange: () => refresh(), observe: observeUnique, game,
+    corruptionForUnique: game === 'poe2' ? corruptionForUnique : null,
+  }) : null
 
   // ── 유형 선택 — 장비창 모양(시안 A, 사용자 결정 2026-09-16). 유형을 고르면 접혀 목록에 자리를 내준다. ──
   const pickClass = (cls) => {
@@ -549,28 +553,29 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     const n = must + or
     const parts = []
     const mut = lines((p) => p.mutated)
+    const requiresMutation = uniqueMiscFilters(items)?.mutated === 'true'
     // 줄을 고르지 않았어도 보고 있는 고유 하나는 이름만 넣을 수 있다
     const only = sel ? null : uniquePane?.current() ?? null
     const unique = sel?.unique ?? only
     if (unique) parts.push({ kind: 'unique', text: unique.n, tip: `${unique.n} · ${unique.b}\n넣으면 아이템 검색칸·유형·희귀도(고유)도 이 아이템에 맞춰요` })
     if (must) parts.push({ kind: 'and', text: `필수 ${must}`, tip: `필수 ${must}개가 모두 붙은 매물을 찾아요` })
     if (or) parts.push({ kind: 'or', text: `후보 ${or}`, tip: `후보 ${or}개 중 하나 이상 붙은 매물을 찾아요` })
-    if (mut) parts.push({ kind: 'mutated', text: `${MW.short} ${mut}`, tip: `기타 필터 「${MW.filter}: 예」도 함께 켜요` })
+    if (mut) parts.push({ kind: 'mutated', text: `${MW.short} ${mut}`, tip: requiresMutation ? `기타 필터 「${MW.filter}: 예」도 함께 켜요` : `${MW.short} 속성을 후보에 포함해요` })
     paintSummary(n, parts)
-    paintHint(n)
+    paintHint(n, requiresMutation)
     addBtn.textContent = n ? `${n}개 넣기` : only ? '이 고유만 넣기' : '넣기'
     addBtn.disabled = n === 0 && !only
     clearBtn.hidden = n === 0
   }
   let hintState = null
   /** 안내 — 고르기 전에는 고르는 법, 고른 뒤에는 넣는 법. 상태가 바뀔 때만 반짝인다. */
-  const paintHint = (n) => {
-    const state = `${mode}|${n ? 'picked' : 'empty'}`
+  const paintHint = (n, mutated = false) => {
+    const state = `${mode}|${n ? 'picked' : 'empty'}|${mutated}`
     if (state === hintState) return
     hintState = state
     hintText.textContent = mode === 'unique'
-      ? (n ? '넣으면 유형·희귀도(고유)도 맞춰요' + (hasMutated ? ` · 빨간 줄은 「${MW.filter}」도 켜요` : '')
-        : '이름으로 찾아 고르고 값을 넣으세요' + (hasMutated ? ` · 빨간 줄은 ${MW.line}이에요` : ''))
+      ? (n ? '넣으면 유형·희귀도(고유)도 맞춰요' + (mutated ? ` · 「${MW.filter}」도 켜요` : '')
+        : '이름으로 찾아 고르고 값을 넣으세요')
       : n
         ? '「넣기」를 누르면 거래소 그룹에 들어가요 · 후보 중 최소 몇 개인지는 접두어·접미어 제목 줄에서 정해요'
         : '속성을 체크하면 후보로 들어가요 · 반드시 있어야 하면 행에서 「필수」를 누르세요'
@@ -697,7 +702,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       baseRow.hidden = true
       tabs.hidden = true
       search.disabled = false
-      search.placeholder = '고유 이름·속성 검색'
+      search.placeholder = '이름·속성 검색'
       search.setAttribute('aria-label', '고유 아이템 검색')
       body.innerHTML = ''
       rows = []; sections = []; bands = []; bulks = []; orMinViews = []
@@ -847,33 +852,16 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
 
   /** 접이식 띠 하나 — 머리(이름 · 개수 · 펼침 표시)와 본문. fill 이 본문에 행을 그린다. */
   const makeBand = ({ pool, label, desc, mechanic, meta, defaultOpen }, fill) => {
-    const band = el(doc, 'section', 'ba-affix-band')
-    band.dataset.pool = pool
-    if (mechanic) band.classList.add('is-mechanic')
-    const head = el(doc, 'button', 'ba-affix-band-head')
-    head.type = 'button'
-    head.append(el(doc, 'span', 'ba-affix-band-name', label))
-    if (desc) head.append(el(doc, 'span', 'ba-affix-band-desc', desc))
-    // 머리 전체가 누를 수 있는 칩이다 — 오른쪽 둥근 단추에 펼침 표시를 넣어 「누르면 열린다」가 보이게 한다(사용자 요청 2026-09-16)
-    const toggle = el(doc, 'span', 'ba-affix-band-toggle')
-    toggle.append(el(doc, 'span', 'ba-affix-band-toggle-label'), el(doc, 'span', 'ba-affix-sec-chev'))
-    head.append(el(doc, 'span', 'ba-affix-band-meta', meta), toggle)
-    const inner = el(doc, 'div', 'ba-affix-band-body')
+    const band = createAffixBand(doc, {
+      pool, label, desc, meta, startOpen: bandOpen.get(`${pool}|${tab}`) ?? bandOpen.get(pool) ?? defaultOpen,
+      onToggle: (open) => bandOpen.set(pool, open),
+    })
+    if (mechanic) band.el.classList.add('is-mechanic')
     const before = rows.length
-    fill(inner)
-    const b = { el: band, rows: rows.slice(before), startOpen: bandOpen.get(`${pool}|${tab}`) ?? bandOpen.get(pool) ?? defaultOpen }
-    b.setOpen = (open) => {
-      band.classList.toggle('is-open', open)
-      head.setAttribute('aria-expanded', String(open))
-      toggle.firstChild.textContent = open ? '접기' : '펼치기'
-      inner.hidden = !open
-    }
-    // 직접 펼치거나 접은 띠는 검색을 지워도, 탭을 바꿔도 그대로 둔다
-    head.addEventListener('click', () => { b.startOpen = inner.hidden; bandOpen.set(pool, b.startOpen); b.setOpen(b.startOpen) })
-    band.append(head, inner)
-    body.appendChild(band)
-    b.setOpen(b.startOpen)
-    bands.push(b)
+    fill(band.body)
+    band.rows = rows.slice(before)
+    body.appendChild(band.el)
+    bands.push(band)
   }
 
   /** 종류별 묶음을 host 에 그린다. */
@@ -1139,11 +1127,4 @@ function place(pop, win) {
   pop.style.width = width + 'px'
   pop.style.left = Math.round((vw - width) / 2) + 'px'
   pop.style.top = '40px'
-}
-
-function el(doc, tag, className, text) {
-  const node = doc.createElement(tag)
-  if (className) node.className = className
-  if (text != null) node.textContent = text
-  return node
 }

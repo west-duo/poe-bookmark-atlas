@@ -12,6 +12,7 @@ import { findUniques, lineState, lineRange, cleanLineValue, uniqueKey, pickable 
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { groupByCategory } from '../lib/affixCategory.js'
+import { createAffixBand, el } from './affix-picker-dom.js'
 import vaalOrbIcon from '../icons/vaal-cultivation-orb.png'
 
 const STATE_TIP = {
@@ -32,10 +33,15 @@ const ROLE_TIP = {
 
 /**
  * @param {Document} doc
- * @param {{table:{u:object[]}, onChange:()=>void}} args
+ * @param {{table:{u:object[]}, onChange:()=>void, observe?:Function, game?:string, corruptionForUnique?:(entry:object)=>object[]}} args
  */
-export function createUniquePane(doc, { table, onChange, observe = null, game = 'poe2' }) {
+export function createUniquePane(doc, { table, onChange, observe = null, game = 'poe2', corruptionForUnique }) {
   const W = mutationWords(game) // 바알 함양(PoE2) · 삿된(PoE1)
+  const corruptionCache = new WeakMap()
+  function corruptionLines(entry) {
+    if (!corruptionCache.has(entry)) corruptionCache.set(entry, corruptionForUnique(entry) ?? [])
+    return corruptionCache.get(entry)
+  }
   const root = el(doc, 'div', 'ba-uq')
   const listEl = el(doc, 'div', 'ba-uq-list')
   listEl.setAttribute('role', 'listbox')
@@ -47,6 +53,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   let cls = null
   let shown = []
   let active = null // 오른쪽에 보이는 고유(표 항목)
+  let corruptionOpen = true
   // 「매물에서 속성 더 찾기」 결과 — 고유 키 → { data:{count, lines, resolved}, at }. 창을 닫으면 잊는다(저장은 부르는 쪽).
   const observed = new Map()
   const obsState = new Map() // 고유 키 → 'loading' | 상태 문구
@@ -59,7 +66,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   function setQuery(nextTerm, nextCls) {
     term = nextTerm ?? ''
     cls = nextCls ?? null
-    shown = findUniques(table, term, cls, W.short)
+    shown = findUniques(table, term, cls, W.short, corruptionForUnique && corruptionLines)
     // 고른 고유가 목록에 남아 있으면 그대로, 아니면 첫 항목을 보인다(검색 중 오른쪽이 비지 않게)
     if (!active || !shown.includes(active)) active = shown.find((e) => pickedUnique && uniqueKey(e) === pickedUnique) ?? shown[0] ?? null
     renderList()
@@ -115,6 +122,17 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     cols.setAttribute('aria-hidden', 'true')
     cols.append(el(doc, 'span', null, ''), el(doc, 'span', null, '속성'), el(doc, 'span', null, '최소'), el(doc, 'span', null, '최대'), el(doc, 'span', null, '역할'))
     detail.appendChild(cols)
+    const corruption = corruptionForUnique && corruptionLines(e)
+    if (corruption?.length) {
+      const card = createAffixBand(doc, {
+        pool: 'corrupted', label: '타락 속성', meta: `${corruption.length}개`, startOpen: corruptionOpen,
+        onToggle: (open) => { corruptionOpen = open },
+      })
+      card.el.classList.add('ba-uq-sec')
+      card.el.dataset.kind = 'corrupted'
+      corruption.forEach((line, i) => card.body.appendChild(row(e, 'corrupted', line, i, false)))
+      detail.appendChild(card.el)
+    }
     section(e, 'i', '기본 속성')
     fixedSection(e)
     if (e.m?.length) section(e, 'm', W.section, { mutated: true })
@@ -305,7 +323,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     const range = on ? lineRange(line) : null
     // 값이 하나뿐인 줄(바알 함양 「접근 효과 범위 100% 감소」)은 붙었는지만 본다 — 칸을 끈다.
     // 풀의 줄은 범위를 모르지만 값은 매물마다 다르다 — 칸만 연다
-    const valued = on && ((!!range && (range.min !== range.max || kind === 'o')) || !!line.valued)
+    const valued = on && ((!!range && (range.min !== range.max || kind === 'o' || kind === 'corrupted')) || !!line.valued)
     // 거래소는 감소를 「증가」 조건의 음수로 받는다(20% 감소 = -20) — 칸에 음수가 보이는 이유를 알린다
     // 매물에서 본 줄은 거래소 문구(「증가」)로 보여 문구로는 가릴 수 없다 — 값이 음수면 알린다
     // 풀의 줄은 거래소 문구 그대로라(「… #% 감소」 조건의 값은 양수) 범위가 없으면 안내하지 않는다(독립 검토 2026-09-24)
@@ -313,6 +331,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     const num = (k) => {
       const input = el(doc, 'input', 'ba-uq-num')
       input.type = 'number'
+      input.step = 'any'
       input.inputMode = 'decimal'
       input.setAttribute('aria-label', `${line.t} ${k === 'min' ? '최소' : '최대'}`)
       input.disabled = !valued
@@ -445,14 +464,14 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   }
 
   /**
-   * 넣을 것 — 고른 고유와 줄. 넣는 순서는 보이는 순서(기본 → 고정 → 함양, 풀의 줄은 그 자리).
+   * 넣을 것 — 고른 고유와 줄. 넣는 순서는 보이는 순서(타락 → 기본 → 고정 → 함양, 풀의 줄은 그 자리).
    * 조건이 둘로 갈리는 줄(alt)은 후보 조건을 모두 넣는다 — 필수면 그 줄만의 개수 그룹(최소 1, 역할 `or:alt<n>`),
    * 후보면 다른 후보와 같은 개수 그룹. 한 아이템에 같은 문구의 두 조건이 함께 붙지 않아 어느 쪽이든 「하나」로 센다.
    */
   function picks() {
     const e = (table?.u ?? []).find((x) => uniqueKey(x) === pickedUnique)
     if (!e || !picked.size) return null
-    const order = ['i', 'f', 'm', 'mf', 'o']
+    const order = ['corrupted', 'i', 'f', 'm', 'mf', 'o']
     const pos = (key) => {
       const [kind, at] = key.split('|')
       const [i, j = -1] = at.split('.').map(Number)
@@ -486,7 +505,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
       // 두 줄짜리가 한 조건을 이미 넣은 경우 나머지 조건만 넣는다(둘 다 필수라 뜻이 같다)
       for (const id of pair ? fresh : ids) {
         if (byId.has(id)) continue
-        const item = { id, value, role, mutated, line: key }
+        const item = { id, value, role, mutated, corrupted: p.kind === 'corrupted', line: key }
         byId.set(id, item)
         items.push(item)
       }
@@ -524,11 +543,4 @@ function orbImg(node) {
   img.width = img.height = 16
   img.addEventListener('error', () => img.remove())
   node.prepend(img)
-}
-
-function el(doc, tag, className, text) {
-  const node = doc.createElement(tag)
-  if (className) node.className = className
-  if (text != null) node.textContent = text
-  return node
 }

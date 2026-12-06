@@ -20,7 +20,7 @@
 //   typeFilters — { category?, rarity?, forceRarity? } 거래소 옵션 id. category 는 다르면 바꾸고, rarity 는 「모두」일 때만 채운다
 //                 (사용자가 직접 고른 희귀도를 덮지 않는다). forceRarity 면 바꾼다 — 고유 모드는 희귀도가 「고유」가 아니면
 //                 결과가 비어 버린다.
-//   misc — { mutated?: 'true' } 기타 필터(misc_filters) 옵션. 고유 모드에서 바알 함양 줄을 골랐을 때 「함양된 바알 고유: 예」.
+//   misc — mutated는 함양 줄, corrupted: 'true'는 필수 타락 줄. relaxCorrupted: true는 타락 후보를 위해 기존 'false'만 푼다.
 //          유형 필터와 같은 길(그룹 컴포넌트의 updateFilter(index,{option}))을 쓴다(2026-09-23 라이브 확인: state.filters.mutated
 //          = {option:'true'}, 검색 요청 0).
 //   item — { name, type } 고유 모드의 아이템 검색칸. 앱 루트의 setCurrentItem(entry) = commit("setItem",{name,type,disc,term})
@@ -140,25 +140,41 @@
   }
 
   /**
-   * 기타 필터(misc_filters)의 옵션을 고른다 — 지금은 「함양된 바알 고유」(mutated) 하나. 바꾼 것의 id 목록.
-   * 드롭다운 목록에 있는 옵션만 넣는다. 그룹을 못 찾으면 아무것도 하지 않는다(부르는 쪽이 직접 켜 달라고 알린다).
+   * 기타 필터(misc_filters)에서 요청한 상태를 확인한 id를 돌려준다.
+   * 타락 후보는 다른 후보로도 검색이 성립하므로 「아니요」만 거래소 중립 옵션(null, 「모두」)으로 되돌린다.
    */
-  function applyMiscFilters(wanted) {
+  async function applyMiscFilters(wanted) {
     const done = []
     if (!wanted || typeof wanted !== 'object') return done
     const group = filterGroupVm('misc_filters')
     if (!group || !Array.isArray(group.filters)) return done
-    for (const id of ['mutated']) {
-      const option = wanted[id]
-      if (typeof option !== 'string') continue
+    const choose = async (id, option) => {
       const index = group.filters.findIndex((f) => f && f.id === id)
       const filter = group.filters[index]
-      const options = filter && filter.option && Array.isArray(filter.option.options) ? filter.option.options : []
-      if (index < 0 || !options.some((o) => o && o.id === option)) continue
-      const now = group.state && group.state.filters && group.state.filters[id] && group.state.filters[id].option
-      if (now !== option) group.updateFilter(index, { option })
-      done.push(id)
+      if (!filter) return
+      // 꺼진 기타 그룹의 값은 검색에 적용되지 않는다. 다른 조건까지 함께 켜지 않는다.
+      if (group.state?.disabled) {
+        if (option === null) done.push(id)
+        return
+      }
+      const options = filter.option?.options
+      if (!Array.isArray(options) || !options.some((o) => o && o.id === option)) return
+      const current = () => group.state?.filters?.[id]?.option
+      const matches = (value) => option === null ? value == null || value === 'true' : value === option
+      const now = current()
+      if (!matches(now)) {
+        if (option === null && now !== 'false') return
+        try {
+          group.updateFilter(index, { option })
+          await Promise.resolve() // Vue가 갱신한 상태에서 확인한다.
+        } catch (_) { return }
+      }
+      if (matches(current())) done.push(id)
     }
+    if (typeof wanted.mutated === 'string') await choose('mutated', wanted.mutated)
+    else if (wanted.relaxMutated === true) await choose('mutated', null)
+    if (wanted.corrupted === 'true') await choose('corrupted', 'true')
+    else if (wanted.relaxCorrupted === true) await choose('corrupted', null)
     return done
   }
 
@@ -191,7 +207,7 @@
       // 아이템(검색칸) → 유형 → 기타 순 — 능력치 행이 생길 때 티어 칩이 새 아이템·유형 기준으로 뜬다
       try { named = applyItem(d.item) } catch (_) { named = false }
       try { typed = applyTypeFilters(d.typeFilters) } catch (_) { typed = [] }
-      try { misced = applyMiscFilters(d.misc) } catch (_) { misced = [] }
+      try { misced = await applyMiscFilters(d.misc) } catch (_) { misced = [] }
 
       // 역할별 대상 그룹 — 필요할 때 한 번만 정한다(같은 요청에서 「필수」 여럿이 새 그룹 하나로 모이게).
       const targets = new Map()

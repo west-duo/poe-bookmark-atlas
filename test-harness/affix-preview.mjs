@@ -6,6 +6,7 @@
 //   거래소 능력치 목록은 vite 프록시(/trade2-api → poe.kakaogames.com/api)로 받는다.
 import contentMainSource from '../src/content/content-main.js?raw'
 import { affixListFor } from '../src/lib/affixList.js'
+import { uniqueCorruptionLines } from '../src/lib/uniqueList.js'
 import { buildStatMap } from '../src/lib/statMap.js'
 import { openAffixPopover } from '../src/content/affix-picker.js'
 import { classTables } from '../src/lib/itemClass.js'
@@ -52,6 +53,7 @@ const open = () => openAffixPopover({
   classes, listForClass: (c) => affixListFor({ table, affixes, itemClass: c, statMap }),
   onAdd: (picks, meta) => { log.textContent += '\n넣기: ' + JSON.stringify({ picks, meta }) },
   uniques, startMode,
+  corruptionForUnique: (entry) => uniqueCorruptionLines(entry, { affixes, statMap }),
   onAddUnique: ({ unique, items }) => { log.textContent += '\n넣기(고유): ' + JSON.stringify({ unique: unique.n, items }) },
 })
 btn.addEventListener('click', open)

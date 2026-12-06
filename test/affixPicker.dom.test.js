@@ -156,6 +156,62 @@ describe('openAffixPopover', () => {
 
   const corruptedList = [{ id: 'enchant.stat_1', text: '모든 원소 저항 #%', source: 'corrupted', category: 'resist', tiers: 1, topLevel: 1, have: false, single: true, fill: 'min', choices: [res(1, 1, 5, 10)] }]
 
+  describe('고유 아이템의 타락 속성', () => {
+    const boots = { n: '군단의 보조', b: '거친 각반', c: 'Boots' }
+    const amulet = { n: '영원한 응시', b: '담청색 목걸이', c: 'Amulet', f: [
+      { id: 'explicit.stat_1050105434', t: '마나 최대치 +(40-60)', v: [[40, 60]] },
+    ] }
+    const resistance = { id: 'enchant.stat_2901986750', t: '모든 원소 저항 (5-10)%', v: [[5, 10]] }
+    const corruptionForUnique = (entry) => entry === amulet ? [resistance] : []
+
+    it('다른 부위 고유를 이름으로 찾으면 그 고유의 타락 속성이 맨 위에 열리고, 고정 속성과 함께 넣는다', async () => {
+      const onAddUnique = vi.fn()
+      const { el } = open({ currentClass: 'Boots', startMode: 'unique', uniques: { u: [boots, amulet] }, corruptionForUnique, onAddUnique })
+      expect(el.querySelector('.ba-uq-name').textContent).toBe(boots.n)
+      expect(el.querySelector('.ba-uq-sec[data-kind="corrupted"]')).toBeNull()
+
+      const search = el.querySelector('.ba-affix-search-input')
+      search.value = amulet.n
+      search.dispatchEvent(new Event('input'))
+      const [corrupted, fixed] = el.querySelectorAll('.ba-uq-sec')
+      expect([corrupted.dataset.kind, fixed.dataset.kind]).toEqual(['corrupted', 'f'])
+      const row = corrupted.querySelector('.ba-uq-row')
+      const head = corrupted.querySelector('.ba-affix-band-head')
+      expect(head.getAttribute('aria-expanded')).toBe('true')
+      expect(row.querySelector('.ba-uq-text').textContent).toBe(resistance.t)
+
+      row.querySelector('.ba-uq-check').click()
+      head.click()
+      expect(corrupted.querySelector('.ba-affix-band-body').hidden).toBe(true)
+      expect(head.textContent).toContain('펼치기')
+      head.click()
+      expect(row.querySelector('.ba-uq-check').checked).toBe(true)
+      expect(el.querySelector('.ba-affix-add').textContent).toBe('1개 넣기')
+      fixed.querySelector('.ba-uq-check').click()
+      row.querySelector('[data-role="or"]').click()
+      const [min, max] = row.querySelectorAll('.ba-uq-num')
+      expect([min.disabled, max.disabled]).toEqual([false, false])
+      min.value = '7'
+      min.dispatchEvent(new Event('input'))
+      max.value = '9'
+      max.dispatchEvent(new Event('input'))
+      el.querySelector('.ba-affix-add').click()
+      await Promise.resolve()
+
+      expect(onAddUnique).toHaveBeenCalledOnce()
+      expect(onAddUnique.mock.calls[0][0]).toMatchObject({ unique: amulet, items: [
+        { id: resistance.id, value: { min: 7, max: 9 }, role: 'or', mutated: false, corrupted: true },
+        { id: amulet.f[0].id, value: null, role: 'and', mutated: false, corrupted: false },
+      ] })
+    })
+
+    it('PoE1 고유에는 PoE2 타락 후보가 표시되지 않는다', () => {
+      const { el } = open({ game: 'poe1', currentClass: 'Amulet', startMode: 'unique', uniques: { u: [amulet] }, corruptionForUnique, onAddUnique: vi.fn() })
+      expect(el.querySelector('.ba-uq-name').textContent).toBe(amulet.n)
+      expect([...el.querySelectorAll('.ba-uq-sec')].map((s) => s.dataset.kind)).toEqual(['f'])
+    })
+  })
+
   it('전체 탭: 타락은 맨 위 붉은 한 줄, 그 아래 기본 띠는 왼쪽 접두어 | 오른쪽 접미어 — 타락은 범위를 최소·최대로 넣는다', async () => {
     const onAdd = vi.fn(async () => {})
     const { el } = open({ onAdd, list: { ...list, corrupted: corruptedList } })
