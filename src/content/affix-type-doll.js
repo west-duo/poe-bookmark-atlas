@@ -65,15 +65,14 @@ const FALLBACK_ICON = 'M6 18 18 6M8 6h10v10'
 export const DOLL_LAYOUT = {
   // 무기는 두 묶음(사용자 결정 2026-09-16). 「무도 무기」「마법 무기」는 게임·거래소 표기가 아니라 이 화면의 묶음 이름이다
   // (거래소 공식 묶음은 근접·원거리·시전자 — 사용자가 짧은 이름을 골랐다, §30 확인 완료). 마법 무기 = 거래소 「시전자 무기」.
-  // 묶음 안에서는 같은 계열끼리 한 줄: 원거리 → 한손 → 양손. 출시 전 유형(클로·검·도끼 등)도 제 계열 줄에 둔다.
+  // 무도 무기는 베이스의 기본 장착 분류로 나눈다. 활·석궁·덫과 부적은 양손이다.
   weapon: [
-    { key: 'martial', title: '무도 무기', rows: [
-      ['Bow', 'Crossbow', 'Trap'],
-      ['Spear', 'One_Hand_Mace', 'Claw', 'Dagger', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword', 'One_Hand_Axe', 'Flail'],
-      ['Two_Hand_Mace', 'Warstaff', 'Talisman', 'Two_Hand_Sword', 'Two_Hand_Axe'],
+    { key: 'martial', title: '무도 무기', groups: [
+      { label: '한손 무기', classes: ['Spear', 'One_Hand_Mace', 'Claw', 'Dagger', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword', 'One_Hand_Axe', 'Flail'] },
+      { label: '양손 무기', classes: ['Two_Hand_Mace', 'Warstaff', 'Talisman', 'Bow', 'Crossbow', 'Trap', 'Two_Hand_Sword', 'Two_Hand_Axe'] },
     ] },
     // 룬 단검(PoE1)은 시전자 무기로 둔다 — 마법봉·셉터와 같은 주문 계열 속성이 붙는다
-    { key: 'caster', title: '마법 무기', rows: [['Wand', 'Sceptre', 'Rune_Dagger', 'Staff']] },
+    { key: 'caster', title: '마법 무기', groups: [{ classes: ['Wand', 'Sceptre', 'Rune_Dagger', 'Staff'] }] },
   ],
   offhand: ['Shield', 'Buckler', 'Focus', 'Quiver'],
   // 방어구 영역 칸 — 자리는 CSS grid-area(data-area)로 정한다. kind 'jewellery' 는 장신구 테두리로 구분한다.
@@ -172,7 +171,7 @@ export function buildTypeDoll(doc, classes, { onPick, game = 'poe2' }) {
     box.appendChild(grid)
     return grid.childElementCount ? box : null
   }
-  /** 무기 — 묶음마다 작은 칩 제목, 계열마다 한 줄. */
+  /** 무도 무기에만 장착 분류를 표시한다. */
   const weaponArea = () => {
     // 영역 제목 칩은 두지 않는다 — 「무도 무기」「마법 무기」 칩이 곧 제목이다(사용자 요청 2026-09-17)
     const box = doc.createElement('div')
@@ -182,9 +181,19 @@ export function buildTypeDoll(doc, classes, { onPick, game = 'poe2' }) {
       wrap.className = 'ba-affix-doll-sub'
       wrap.dataset.sub = sub.key
       wrap.appendChild(chip('ba-affix-doll-subchip', sub.title, sub.key))
-      for (const row of sub.rows) {
-        const grid = slotsOf(row)
-        if (grid.childElementCount) wrap.appendChild(grid)
+      for (const { label, classes } of sub.groups) {
+        const grid = slotsOf(classes)
+        if (!grid.childElementCount) continue
+        if (label) {
+          const fieldset = doc.createElement('fieldset')
+          fieldset.className = 'ba-affix-doll-hand'
+          const legend = doc.createElement('legend')
+          legend.textContent = label
+          fieldset.append(legend, grid)
+          wrap.appendChild(fieldset)
+        } else {
+          wrap.appendChild(grid)
+        }
       }
       if (wrap.childElementCount > 1) box.appendChild(wrap)
     }

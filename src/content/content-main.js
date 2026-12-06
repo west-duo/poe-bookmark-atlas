@@ -569,6 +569,11 @@ function pobEnsureStyle() {
   .ba-affix-doll-sub > .ba-affix-doll-subchip { height: 20px; padding: 0 9px; font-size: 11px; }
   .ba-affix-doll-sub + .ba-affix-doll-sub { margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.07); }
   .ba-affix-doll-sub > .ba-affix-doll-subchip { align-self: flex-start; }
+  .ba-affix-doll-sub[data-sub="martial"] > .ba-affix-doll-subchip { margin-bottom: 0; }
+  .ba-affix-doll-hand { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .ba-affix-doll-hand + .ba-affix-doll-hand { margin-top: 3px; border-top: 1px solid rgba(255,255,255,0.12); }
+  .ba-affix-doll-hand > legend { float: none; width: auto; margin: 0 0 4px; padding: 0 7px 0 0; border: 0; color: #afa9bd;
+    font: 600 11.5px/1.3 system-ui, -apple-system, "Malgun Gothic", sans-serif; }
   .ba-affix-doll-slots { display: flex; flex-wrap: wrap; gap: 5px; }
   .is-weapon .ba-affix-doll-slots { display: grid; grid-template-columns: repeat(3, 80px); grid-auto-rows: minmax(52px, auto); }
   .is-offhand > .ba-affix-doll-slots { display: grid; grid-template-columns: repeat(2, 80px); grid-auto-rows: minmax(60px, auto); }
