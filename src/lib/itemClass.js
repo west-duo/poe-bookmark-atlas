@@ -244,6 +244,8 @@ export function classFromBaseName(name, baseMap, game) {
   // PoE1 스킬 군 주얼 세 베이스는 PoB 클래스가 일반 주얼(Jewels)이다 — 영문 이름으로 가른다(속성 풀이 전혀 다르다)
   if (game === 'poe1' && Array.isArray(entry) && / Cluster Jewel$/.test(entry[0] ?? '')) return 'ClusterJewel'
   const pobClass = Array.isArray(entry) ? entry[1] : null
+  // 덫은 베이스 이름표에 먼저 실렸다. 실제 속성 파일을 검증하는 빌드 대응표에는 아직 넣지 않는다.
+  if (pobClass === 'Traps' && isPendingWeapon('Trap', game)) return 'Trap'
   return pobClass ? own(classTables(game).byPobClass, pobClass) : null
 }
 

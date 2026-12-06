@@ -5,6 +5,7 @@
 //   그룹 추가 목록: selectStatGroup({type}) — 스토어에 그룹을 넣고, 다음 틱에 그룹 컴포넌트가 그려진다
 
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import { uniqueMiscFilters } from '../src/lib/uniqueList.js'
 
 const OPTIONS = ['explicit.stat_1', 'explicit.stat_2', 'explicit.stat_3', 'explicit.stat_4']
 
@@ -162,9 +163,26 @@ describe('stat-adder — 고유 아이템 기타 필터', () => {
     }
     const response = nextReply('partial')
     send({ ...req('partial', 'gmisc001', [{ id: 'explicit.stat_1' }, { id }]), misc: { corrupted: 'true' } })
-    expect(await response).toMatchObject({ added: ['explicit.stat_1'], skipped: [{ id, reason }], misced: [] })
+    const result = await response
+    expect(result).toMatchObject({ added: ['explicit.stat_1'], skipped: [{ id, reason }], misced: [] })
+    expect(uniqueMiscFilters([{ id, role: 'and', corrupted: true }, { id: 'explicit.stat_1', role: 'and' }], result)).toBeNull()
     expect(state.filters.corrupted.option).toBe('false')
     expect(calls).toEqual([])
+  })
+
+  it('다른 줄이 거절돼도 실제로 들어간 필수 타락에는 기타 필터 예를 적용한다', async () => {
+    const { state } = miscGroup('false')
+    const id = 'enchant.stat_1'
+    const home = document.querySelector('[data-ba-group-token="gmisc001"]').__vue__
+    home.availableOptionsFlat[id] = { id }
+    const items = [{ id, role: 'and', corrupted: true }, { id: 'explicit.stat_999', role: 'and' }]
+    const response = nextReply('partial-required')
+    send({ ...req('partial-required', 'gmisc001', items), misc: uniqueMiscFilters(items) })
+    const result = await response
+    expect(result).toMatchObject({ added: [id], skipped: [{ id: 'explicit.stat_999', reason: 'unknown' }], misced: [] })
+    const applied = await apply(uniqueMiscFilters(items, result))
+    expect(applied.misced).toEqual(['corrupted'])
+    expect(state.filters.corrupted.option).toBe('true')
   })
 
   it('거래소가 선택형 조건을 기본 id와 옵션으로 나눠 저장해도 같은 행을 확인한다', async () => {

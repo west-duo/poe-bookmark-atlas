@@ -32,7 +32,12 @@ export function uniqueCorruptionLines(entry, { affixes, statMap, ilvlMax = null 
 }
 
 /** 필수 타락은 타락 매물로 좁힌다. 후보는 같은 개수 그룹에 다른 조건도 들어갈 수 있다. */
-export function uniqueMiscFilters(items) {
+export function uniqueMiscFilters(items, result) {
+  if (result) {
+    const present = new Set(result.added ?? [])
+    for (const skip of result.skipped ?? []) if (skip.reason === 'have') present.add(skip.id)
+    items = items.filter((item) => present.has(item.id))
+  }
   const misc = {}
   if (items.some((item) => item.mutated)) {
     const needsMutation = items.some((item) => item.mutated && item.role !== 'or')

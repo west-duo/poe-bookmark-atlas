@@ -1529,9 +1529,18 @@ async function openAffixesFor(group, btn) {
       // 유형은 그 고유의 유형으로, 희귀도는 「고유」로 **맞춘다**(비고유로 두면 결과가 비어 버린다).
       // 유형은 창을 연 때의 유형과 비교하지 않고 늘 보낸다 — 거래소가 이미 같으면 바꾸지 않는다(stat-adder)
       const typeFilters = { ...typeFiltersFor(unique.c ? [unique.c] : [], null), rarity: 'unique', forceRarity: true }
-      const misc = uniqueMiscFilters(items)
+      let misc = uniqueMiscFilters(items)
       const item = { name: unique.n, type: unique.b } // 아이템 검색칸 — 거래소 검색칸 선택지에 똑같은 것이 있을 때만 들어간다
-      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, { or: 1 }, { misc, item })
+      const token = groupToken(group)
+      const res = await requestAddStatFilters(token, picks, typeFilters, { or: 1 }, { misc, item })
+      if (misc && res.skipped?.some((s) => s.reason !== 'have')) {
+        // 부분 성공이면 MAIN은 아직 기타 필터를 바꾸지 않았다. 실제로 들어간 줄만 다시 판단한다.
+        misc = uniqueMiscFilters(items, res)
+        if (misc && !res.error) {
+          const applied = await requestAddStatFilters(token, [], null, null, { misc })
+          res.misced = applied.misced ?? []
+        }
+      }
       LOG('속성 목록(고유) — 넣기', JSON.stringify({ unique: unique.n, named: !!res.named, added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], misced: res.misced ?? [], error: res.error ?? null }))
       panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, orMin: { or: 1 }, misc, item }, label))
     },
@@ -1586,15 +1595,15 @@ function addResultMessage(res, label) {
   const created = Array.isArray(res?.created) ? res.created : []
   const spread = created.length || (Array.isArray(res?.roles) && res.roles.some((r) => r !== 'here'))
   if (added) parts.push(`속성 ${added}개를 ${spread ? '넣었어요' : `${label}에 넣었어요`}.${valued ? ` ${valued}개는 고른 값까지 채웠어요.` : ' 값은 티어 칩으로 고르세요.'}`)
-  if (created.includes('and')) parts.push('필수 조건은 새 「모두 만족」 그룹에 넣었어요.')
+  if (created.includes('and')) parts.push('필수 조건용 「모두 만족」 그룹을 만들었어요.')
   // 고유 모드 — 문구가 같은 조건 둘을 「둘 중 하나」로 넣은 줄은 줄마다 개수 그룹을 하나씩 만든다(stat-adder 가 'alt' 로 알린다)
   const altGroups = created.filter((c) => c === 'alt').length
   const orGroups = created.filter((c) => c === 'or').length
   const mins = Object.values(res?.orMin ?? {})
   const minText = mins.length && mins.every((n) => n === mins[0]) ? `(최소 ${mins[0]})` : ''
-  if (orGroups > 1) parts.push(`후보 조건은 접두어·접미어로 나눠 새 「개수${minText}」 그룹 ${orGroups}개에 넣었어요.`)
-  else if (orGroups) parts.push(`후보 조건은 새 「개수${minText}」 그룹에 넣었어요.`)
-  if (altGroups) parts.push(`문구가 같은 조건이 둘인 속성 ${altGroups}개는 「둘 중 하나」로 새 「개수(최소 1)」 그룹에 넣었어요.`)
+  if (orGroups > 1) parts.push(`접두어·접미어 후보용 「개수${minText}」 그룹 ${orGroups}개를 만들었어요.`)
+  else if (orGroups) parts.push(`후보 조건용 「개수${minText}」 그룹을 만들었어요.`)
+  if (altGroups) parts.push(`문구가 같은 조건의 후보용 「개수(최소 1)」 그룹 ${altGroups}개를 만들었어요.`)
   if (have) parts.push(`${have}개는 이미 그 그룹에 있어서 뺐어요.`)
   if (refused) parts.push(`${refused}개는 거래소가 받지 않았어요.`)
   if (over) parts.push(`한 번에 넣을 수 있는 수를 넘어 ${over}개는 넣지 못했어요 — 나눠서 다시 넣어 주세요.`)
@@ -1610,7 +1619,7 @@ function addResultMessage(res, label) {
   if (res?.item?.name) {
     parts.push(res.named ? `아이템 검색칸도 맞췄어요 — 「${res.item.name}」.` : `아이템 검색칸에서 「${res.item.name}」 선택지를 찾지 못했어요 — 직접 골라 주세요.`)
   }
-  if (res?.misc && (refused || over || res.error)) {
+  if (res?.misc && res.error) {
     parts.push('모든 속성을 넣지 못해 기타 필터는 기존 설정으로 뒀어요.')
     return parts.join(' ')
   }
