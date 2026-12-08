@@ -9,6 +9,7 @@
 // 함양 오브는 속성을 **최대 2개까지** 바꾼다(오브 설명) — 빨간 줄 둘을 모두 필수로 둘 수 있다.
 
 import { findUniques, lineState, lineRange, cleanLineValue, uniqueKey, pickable } from '../lib/uniqueList.js'
+import { fuzzyAlternatives, fuzzyBestScore } from '../lib/fuzzySearch.js'
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { isPendingWeapon } from '../lib/itemClass.js'
@@ -274,13 +275,31 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     if (line.p.length > POOL_FILTER_MIN) {
       const q = el(doc, 'input', 'ba-uq-pool-find')
       q.type = 'search'
-      q.placeholder = `${line.t}에서 찾기`
+      q.placeholder = `${line.t}에서 찾기 · 여러 개는 쉼표(,)로`
       q.setAttribute('aria-label', `${line.t}에서 찾기`)
+      // 처음 순서 — 검색을 지우면 되돌린다. 줄은 이 칸 뒤에 붙으므로 첫 입력 때 잡는다.
+      let original = null
       q.addEventListener('input', () => {
-        const parts = q.value.toLowerCase().split(/\s+/).filter(Boolean)
-        for (const r of wrap.querySelectorAll('.ba-uq-row')) {
-          const hay = r.querySelector('.ba-uq-text')?.textContent.toLowerCase().replace(/\s+/g, '') ?? ''
-          r.hidden = !parts.every((p) => hay.includes(p))
+        original ??= [...wrap.querySelectorAll('.ba-uq-row')]
+        // 속성 목록과 같은 퍼지 매처(쉼표·| 는 「또는」). 검색 중에는 같은 부모(소분류) 안에서 맞은 정도가 높은 줄을 위로 올린다.
+        const alts = fuzzyAlternatives(q.value)
+        const score = new Map()
+        for (const r of original) {
+          const s = alts.length ? fuzzyBestScore(alts, [r.querySelector('.ba-uq-text')?.textContent ?? '']) : 0
+          r.hidden = s < 0
+          score.set(r, s)
+        }
+        const order = alts.length ? [...original].sort((a, b) => score.get(b) - score.get(a)) : original
+        // 부모(풀·소분류)마다 지금 순서와 다를 때만 옮긴다 — 875줄 풀에서 매 입력마다 전부 옮기지 않게
+        const byParent = new Map()
+        for (const r of order) {
+          if (!byParent.has(r.parentElement)) byParent.set(r.parentElement, [])
+          byParent.get(r.parentElement).push(r)
+        }
+        for (const [parent, rows] of byParent) {
+          if (!parent) continue
+          const now = [...parent.children].filter((c) => c.classList.contains('ba-uq-row'))
+          if (rows.some((r, i) => now[i] !== r)) for (const r of rows) parent.appendChild(r)
         }
         // 소분류 제목은 그 아래 줄이 하나라도 보일 때만
         for (const g of wrap.querySelectorAll('.ba-uq-pool-group')) g.hidden = ![...g.querySelectorAll('.ba-uq-row')].some((r) => !r.hidden)

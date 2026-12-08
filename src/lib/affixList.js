@@ -5,6 +5,7 @@
 // 넣어도 칩이 안 뜨고, 일부는 거래소에 필터 자체가 없다. 없는 걸 흐리게 늘어놓기보다 뺀다.
 
 import { tiersFor, filterBounds, CHIP_COUNT } from './statTiers.js'
+import { fuzzyAlternatives, fuzzyBestScore } from './fuzzySearch.js'
 
 const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : null)
 
@@ -257,17 +258,19 @@ export function affixFilterValue(item, choiceIndex) {
 }
 
 /**
- * 검색어로 거른다 — 거래소의 「~」 퍼지 검색과 같은 감각을 `~` 없이 쓴다(사용자 요청 2026-09-16).
- * 띄어 쓴 조각마다 문구 어딘가에 들어 있으면 맞는다(순서 무관: `저항 화염` → `화염 저항 #%`).
- * 조각 안의 비교는 공백을 무시한다(`화염저항` → `화염 저항`). 습관처럼 붙인 앞 `~` 는 떼어 낸다.
+ * 검색어로 거른다 — 퍼지 검색(fuzzySearch.js, 미러 아틀라스와 같은 매처, 2026-12-08).
+ * 띄어 쓴 조각마다 문구 어딘가에 맞으면 맞는다(순서 무관: `저항 화염` → `화염 저항 #%`).
+ * 띄어쓰기 무시(`화염저항`)·초성(`ㅎㅇㅈㅎ`)·글자 사이 빠짐·3글자 이상 낱말의 오타 하나까지 찾는다. 앞 `~` 는 떼어 낸다.
+ * 쉼표·`|` 로 나누면 「또는」이다(`화염 저항, 생명력`). 맞은 정도가 높은 순으로 낸다(같으면 원래 순서).
  * @param {AffixItem[]} items
  * @param {string} term
  */
 export function filterAffixes(items, term) {
-  const parts = String(term ?? '').toLowerCase().split(/\s+/).map((p) => p.replace(/^~+/, '')).filter(Boolean)
-  if (!parts.length) return items
-  return items.filter((it) => {
-    const text = it.text.replace(/\s+/g, '').toLowerCase()
-    return parts.every((p) => text.includes(p))
-  })
+  const alts = fuzzyAlternatives(term)
+  if (!alts.length) return items
+  return items
+    .map((it, i) => ({ it, i, s: fuzzyBestScore(alts, [it.text]) }))
+    .filter((x) => x.s >= 0)
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.it)
 }

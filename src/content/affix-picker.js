@@ -14,6 +14,7 @@ import { createUniquePane } from './unique-pane.js'
 import { createAffixBand, el } from './affix-picker-dom.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { uniqueMiscFilters } from '../lib/uniqueList.js'
+import { MULTI_TIP, MULTI_HINT_HTML } from './multiHint.js'
 
 export const AFFIX_BTN_CLASS = 'ba-affix-btn'
 export const AFFIX_POP_CLASS = 'ba-affix-pop'
@@ -231,7 +232,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   searchWrap.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
   const search = el(doc, 'input', 'ba-affix-search-input')
   search.type = 'search'
-  search.placeholder = '속성 검색 (예: 저항 화염)'
+  search.placeholder = '속성 검색 · 여러 개는 쉼표(,)로'
   search.setAttribute('aria-label', '속성 검색')
   searchWrap.appendChild(search)
   const closeBtn = el(doc, 'button', 'ba-affix-close', '✕')
@@ -252,6 +253,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       if (mode === key) return
       mode = key
       search.value = ''
+      multiHint.hidden = false
       render()
       refresh()
       search.focus({ preventScroll: true })
@@ -263,6 +265,13 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   if (canUnique) head.append(modeSeg)
   head.append(tabs, searchWrap, closeBtn)
   pop.appendChild(head)
+  // 「여러 개는 , 또는 |」 안내 — 검색칸 바로 아래 오른쪽 줄. 머리(탭·검색·닫기)의 반응형 배치를 건드리지 않게 따로 둔다.
+  // 검색하는 동안은 숨긴다(미러 아틀라스와 같다). | 입력법은 우리 툴팁으로.
+  const multiHint = el(doc, 'div', 'ba-multi-hint ba-affix-multi-hint')
+  multiHint.innerHTML = MULTI_HINT_HTML
+  multiHint.dataset.tip = MULTI_TIP
+  bindPageTip(multiHint, { placement: 'below' })
+  pop.appendChild(multiHint)
   const uniquePane = canUnique ? createUniquePane(doc, {
     table: uniques, onChange: () => refresh(), observe: observeUnique, game,
     corruptionForUnique: game === 'poe2' ? corruptionForUnique : null,
@@ -702,7 +711,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       baseRow.hidden = true
       tabs.hidden = true
       search.disabled = false
-      search.placeholder = '이름·속성 검색'
+      search.placeholder = '이름·속성 검색 · 여러 개는 쉼표(,)로'
       search.setAttribute('aria-label', '고유 아이템 검색')
       body.innerHTML = ''
       rows = []; sections = []; bands = []; bulks = []; orMinViews = []
@@ -710,7 +719,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       uniquePane.setQuery(search.value.trim(), current.cls)
       return
     }
-    search.placeholder = '속성 검색 (예: 저항 화염)'
+    search.placeholder = '속성 검색 · 여러 개는 쉼표(,)로'
     search.setAttribute('aria-label', '속성 검색')
     renderBases()
     hidePageTip() // 다시 그리면 툴팁을 띄운 행이 사라진다
@@ -909,8 +918,16 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
 
   const applySearch = () => {
     const term = search.value.trim()
-    const shown = new Set(filterAffixes(rows.map((r) => r.item), term))
-    for (const r of rows) r.row.hidden = !shown.has(r.item)
+    const found = filterAffixes(rows.map((r) => r.item), term)
+    const rank = new Map(found.map((it, i) => [it, i]))
+    for (const r of rows) r.row.hidden = !rank.has(r.item)
+    // 검색 중에는 묶음 안에서 맞은 정도가 높은 줄을 위로, 검색을 지우면 원래 순서로 되돌린다.
+    for (const s of sections) {
+      const order = term ? [...s.rows].sort((a, b) => (rank.get(a.item) ?? Infinity) - (rank.get(b.item) ?? Infinity)) : s.rows
+      const parent = order[0]?.row.parentElement
+      // 지금 놓인 순서와 같으면 옮기지 않는다 — 매 입력마다 모든 줄을 옮기면 떠 있던 툴팁이 남는다
+      if (parent && order.some((r, i) => parent.children[i] !== r.row)) for (const r of order) parent.appendChild(r.row)
+    }
     for (const s of sections) {
       const hits = s.rows.filter((r) => !r.row.hidden).length
       // 검색 중에는 맞는 묶음만 펼쳐 보이고, 검색을 지우면 처음 상태로 돌린다.
@@ -927,6 +944,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
 
   tabBtns.forEach((t) => t.el.addEventListener('click', () => { tab = t.key; render() }))
   search.addEventListener('input', () => {
+    multiHint.hidden = !!search.value.trim()
     if (mode === 'unique') uniquePane.setQuery(search.value.trim(), current.cls)
     else applySearch()
   })

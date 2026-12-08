@@ -695,6 +695,10 @@
 
 /* 빠른 검색 + 정렬 행 (북마크 탭 상단) */
 .ba-search-row { display: flex; gap: 7px; margin-bottom: 9px; }
+/* 「여러 개는 , 또는 |」 안내 — 검색칸 바로 아래. 키는 단축키 팝오버의 키캡(kbd)을 작게 쓴다. 검색 중에는 hidden */
+.ba-multi-hint { margin: -4px 2px 10px; font-size: 11px; line-height: 1.6; color: #8b84ab; cursor: help; width: fit-content; }
+.ba-multi-hint[hidden] { display: none; }
+.ba-multi-hint kbd { font-family: inherit; font-size: 10px; font-weight: 700; color: var(--ba-text); background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; margin-inline: 1px; }
 .ba-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; background: rgba(255,255,255,0.05); border: 1px solid var(--ba-border); border-radius: 9px; padding: 7px 10px; }
 .ba-search input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--ba-text-strong); font-size: 12.5px; font-family: inherit; }
 .ba-search .clear { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: #8b85a8; cursor: pointer; flex: none; }

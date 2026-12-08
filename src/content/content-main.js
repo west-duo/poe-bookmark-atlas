@@ -526,6 +526,12 @@ function pobEnsureStyle() {
   .ba-affix-search-input { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: 0; background: transparent !important;
     color: #fff !important; font: inherit !important; padding: 0 !important; box-shadow: none !important; }
   .ba-affix-search-input::placeholder { color: #77728f; }
+  /* 「여러 개는 , 또는 |」 안내 — 머리 줄 아래, 검색칸 밑(오른쪽 = 머리 오른쪽 여백 18 + 닫기 32 + 간격 14). 검색 중에는 hidden */
+  .ba-affix-multi-hint { margin: -6px 64px 6px auto; width: fit-content; font-size: 11px; line-height: 1.6; color: #8b84ab; cursor: help; }
+  .ba-affix-multi-hint[hidden] { display: none; }
+  .ba-affix-multi-hint kbd { font: 700 10px/1.5 inherit; color: #e9e5ff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+    border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; margin-inline: 1px; box-shadow: none; }
+  @media (max-width: 940px) { .ba-affix-multi-hint { margin-right: 18px; } }
   .ba-affix-close { width: 32px; height: 32px; border: 0 !important; border-radius: 9px !important; background: transparent !important; color: #a39fbb !important;
     cursor: pointer; font-size: 14px !important; padding: 0 !important; transition: background .15s ease, color .15s ease; }
   .ba-affix-close:hover { background: rgba(255,255,255,0.08) !important; color: #fff !important; }
