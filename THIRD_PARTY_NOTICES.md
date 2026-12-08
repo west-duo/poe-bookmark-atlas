@@ -17,6 +17,13 @@
 - `vite`
 - `vitest`
 
+## JavaScript 실행 의존성 (확장에 번들됨)
+
+- `fastest-levenshtein` 1.0.16 — 패널 검색의 오타 하나 허용(`src/lib/fuzzySearch.js`)
+  - Copyright (c) 2020 Kasper Unn Weihe
+  - License: MIT
+  - Source: https://github.com/ka-weihe/fastest-levenshtein
+
 ## Pretendard
 
 일부 디자인 미리보기 자료는 Pretendard 글꼴을 참조하거나 포함합니다.

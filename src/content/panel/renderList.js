@@ -21,6 +21,8 @@ import { nextDelay, retryAfterMs, waitSeconds } from '../../lib/tradeRate.js'
 import { runBulkWatchCheck, watchNudge, NUDGE_SNOOZE_MS } from '../../lib/watchRefresh.js'
 import { rarityOfQuery } from '../../lib/searchRarity.js'
 import { SECTIONS, SECTION_LABEL, DEFAULT_SEC_ORDER, normalizeSecOrder } from '../../lib/secOrder.js'
+import { fuzzyAlternatives, fuzzyBestScore } from '../../lib/fuzzySearch.js'
+import { MULTI_TIP, MULTI_HINT_HTML } from '../multiHint.js'
 
 // content script(ISOLATED)에선 번들 에셋을 확장 URL로 해석해야 함.
 // import 값은 '/assets/..'(호스트 페이지 기준 절대경로)라 그대로 쓰면 poe.kakaogames.com/assets/.. → 404.
@@ -338,12 +340,18 @@ function watchWrap(listEl) {
 
 // 빠른 검색 필터 — 재렌더 없이 행 show/hide (검색창 포커스 유지). 통합 검색어(bmSearch) 기준.
 function applyFilters(listEl) {
-  // 통합 검색어 하나로 북마크·히스토리를 동시에 필터
-  const term = (bmSearch || '').trim().toLowerCase()
-  // 히스토리
+  // 통합 검색어 하나로 북마크·히스토리를 동시에 필터 — 속성 목록과 같은 퍼지 매처(fuzzySearch.js, 쉼표·| 는 「또는」)
+  const alts = fuzzyAlternatives(bmSearch || '')
+  // 쉼표·| 만 친 검색어는 찾을 낱말이 없다 — 거르지 않는다
+  const term = alts.length ? (bmSearch || '').trim() : ''
+  const scoreOf = (row) => (alts.length ? fuzzyBestScore(alts, [row.dataset.search || '']) : 0)
+  // 안내 줄(여러 개는 , 또는 |)은 검색하지 않을 때만 보인다 — 미러 아틀라스와 같다
+  const hint = listEl.querySelector('.ba-multi-hint')
+  if (hint) hint.hidden = !!(bmSearch || '').trim()
+  // 히스토리 — 날짜 줄 아래 묶음이라 순서는 그대로 두고 거르기만 한다(북마크도 같다 — 아래 ⚠)
   let hsVisible = 0
   listEl.querySelectorAll('.ba-row[data-kind="history"]').forEach((row) => {
-    const show = !term || (row.dataset.search || '').includes(term)
+    const show = !term || scoreOf(row) >= 0
     row.style.display = show ? '' : 'none'
     if (show) hsVisible++
   })
@@ -370,8 +378,10 @@ function applyFilters(listEl) {
   let bmVisible = 0
   listEl.querySelectorAll('.ba-folder').forEach((folder) => {
     let inFolder = 0
+    // ⚠ 북마크는 맞은 정도로 다시 놓지 않는다 — 끌어 놓기·Alt+↑/↓ 가 DOM 이웃 행의 data-order 로 새 순서를 정해서,
+    //   검색 중 점수순으로 놓인 행에 드롭하면 엉뚱한 자리로 저장된다(독립 검토 2026-12-08). 거르기만 한다.
     folder.querySelectorAll('.ba-row[data-kind="bookmark"]').forEach((row) => {
-      const show = !term || (row.dataset.search || '').includes(term)
+      const show = !term || scoreOf(row) >= 0
       row.style.display = show ? '' : 'none'
       if (show) { inFolder++; bmVisible++ }
     })
@@ -885,8 +895,10 @@ export async function renderList(listEl, root, ui = {}) {
   //   북마크를 접었다고 같이 사라지면 히스토리를 찾을 방법이 없어진다.
   let bmHtml = `<div class="ba-list-head">`
   bmHtml += secHead('bookmarks', icon('bookmark', 15), '북마크', bookmarks.length, sortToggle)
-  bmHtml += `<div class="ba-search-row"><span class="ba-search">${icon('search', 13)}<input class="ba-search-input" data-scope="bm" placeholder="북마크·히스토리 검색 (Alt+K)" data-tip="이름·조건으로 찾기 — Alt+K로 어디서나 여기에 포커스" value="${escapeHtml(bmSearch)}" /></span></div>`
+  bmHtml += `<div class="ba-search-row"><span class="ba-search">${icon('search', 13)}<input class="ba-search-input" data-scope="bm" placeholder="북마크·히스토리 검색 · 여러 개는 쉼표(,)로" data-tip="이름·조건으로 찾기 — Alt+K로 어디서나 여기에 포커스" value="${escapeHtml(bmSearch)}" /></span></div>`
   bmHtml += `</div>`
+  // 「여러 개는 , 또는 |」 안내 — .ba-list-head 밖에 둔다(m 밴드부터 머리가 가로 한 줄이라 안에 넣으면 제목·정렬을 밀어낸다)
+  bmHtml += `<div class="ba-multi-hint" data-tip="${MULTI_TIP}"${(bmSearch || '').trim() ? ' hidden' : ''}>${MULTI_HINT_HTML}</div>`
   // 모든 폴더 접기/펼치기 토글 — 실폴더가 있을 때만(미분류 포함 2개 이상). 라벨은 현재 접힘 상태로 결정.
   const allKeys = ['', ...folders.map((f) => f.id)]
   const allCollapsed = allKeys.every((k) => collapsedFolders.has(k))
