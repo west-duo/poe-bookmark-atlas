@@ -11,17 +11,23 @@
 // text 가 "유니크명 + 베이스명"이라 유형 자리에 넣으면 오히려 길고 틀린 이름이 된다.
 export function buildItemMap(payload) {
   const byType = {} // 'type' 또는 'type|disc' → 표시 이름
+  // type 자체가 이름인 기본형이 있는 type. 변형 젬(제보 2026-12-10: 「망령 소환」 검색이
+  // 「덧없음의 망령 소환」으로 추천됨)은 { type: '망령 소환', text: '덧없음의 망령 소환', disc: 'alt_x' } 처럼
+  // 기본형과 같은 type 을 쓴다 — 기본형이 있으면 disc 없는 키를 변형 이름으로 채우면 안 된다.
+  const plain = new Set()
   const groups = Array.isArray(payload?.result) ? payload.result : []
   for (const g of groups) {
     for (const e of g?.entries ?? []) {
-      if (!e || typeof e.type !== 'string' || typeof e.text !== 'string') continue
+      if (!e || typeof e.type !== 'string') continue
       if (e.name) continue // 유니크 — name 이 우선이라 유형 맵의 대상이 아니다
-      if (e.text === e.type) continue // 대부분은 type 이 곧 이름 — 담을 이유가 없다
+      // 대부분은 type 이 곧 이름 — 담을 이유가 없다
+      if (typeof e.text !== 'string' || e.text === e.type) { plain.add(e.type); continue }
       // 같은 type 에 disc 만 다른 항목이 있을 수 있어 정밀 키를 먼저 둔다.
       if (typeof e.disc === 'string' && e.disc) byType[`${e.type}|${e.disc}`] = e.text
       if (!(e.type in byType)) byType[e.type] = e.text
     }
   }
+  for (const t of plain) delete byType[t] // 기본형이 뒤에 와도 같은 결과가 되도록 끝에서 지운다
   return byType
 }
 
