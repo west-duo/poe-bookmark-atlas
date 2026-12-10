@@ -905,6 +905,39 @@ describe('openAffixPopover', () => {
     expect(rows[2].textContent).toContain('레벨 부족')
   })
 
+  it('검색 중 탭·베이스·유형을 바꾸고 창을 다시 열면 현재 범위만 검색한다', () => {
+    const only = (prefix, suffix = []) => ({ status: 'ok', prefix, suffix })
+    const ruby = only([{ ...list.prefix[0], text: 'Fire Ruby 화염' }], [{ ...list.suffix[0], text: 'Fire Ruby suffix 화염' }])
+    const emerald = only([{ ...list.prefix[1], text: 'Cold Emerald 냉기' }])
+    const ring = only([{ ...list.prefix[2], text: 'Cold Ring 냉기' }])
+    const opts = {
+      list: ruby, currentClass: 'Jewel',
+      classes: [{ cls: 'Jewel', label: '주얼' }, { cls: 'Ring', label: '반지' }],
+      basesForClass: (cls) => cls === 'Jewel' ? [{ id: 'Ruby', label: '루비' }, { id: 'Emerald', label: '에메랄드' }] : [],
+      listForClass: (cls, base) => cls === 'Ring' ? ring : base === 'Emerald' ? emerald : ruby,
+    }
+    const first = open(opts)
+    const input = first.el.querySelector('.ba-affix-search-input')
+    const set = (q) => { input.value = q; input.dispatchEvent(new Event('input')) }
+    const visible = () => [...first.el.querySelectorAll('.ba-affix-row')].filter(r => !r.hidden).map(r => r.textContent)
+    set('fire')
+    expect(visible().length).toBe(2)
+    first.el.querySelector('.ba-affix-tab[data-tab="prefix"]').click()
+    expect(visible().length).toBe(1)
+    ;[...first.el.querySelectorAll('.ba-affix-base')].find(b => b.textContent === '에메랄드').click()
+    expect(visible()).toEqual([])
+    set('냉기')
+    expect(visible()[0]).toContain('Emerald')
+    first.el.querySelector('.ba-affix-slot[data-cls="Ring"]').click()
+    expect(visible()[0]).toContain('Ring')
+    expect(visible()[0]).not.toContain('Emerald')
+    first.close()
+    const second = open({ ...opts, list: emerald })
+    const q2 = second.el.querySelector('.ba-affix-search-input')
+    q2.value = 'fire'; q2.dispatchEvent(new Event('input'))
+    expect([...second.el.querySelectorAll('.ba-affix-row')].filter(r => !r.hidden)).toEqual([])
+  })
+
   it('검색은 행을 숨길 뿐 체크 상태를 지운다거나 하지 않는다', () => {
     const { el } = open()
     const boxes = el.querySelectorAll('.ba-affix-check')
@@ -1012,4 +1045,28 @@ it('unique pool search stays within groups and restores original row identity/or
   expect(groups.every(g => !g.hidden)).toBe(true)
   expect(groups.map(rows)).toEqual(original)
   expect(groups.flatMap(rows).every(r => !r.hidden)).toBe(true)
+})
+
+
+it('무작위 풀 검색을 반복한 뒤 다른 고유 상세로 이동하면 이전 풀 색인을 사용하지 않는다', () => {
+  const pool = (text, word) => [{ t: text, id: 'explicit.stat_1' }, ...Array.from({ length: 13 }, (_, i) => ({ t: word + ' ' + i, id: 'explicit.stat_' + (i + 2) }))]
+  const make = (n, p) => ({ n, b: 'Ring', c: 'Ring', f: [{ t: 'Random pool', k: 'r', p }] })
+  const first = make('A Ring', pool('화염 저항 Fire Resistance', 'Life'))
+  const second = make('B Ring', pool('냉기 저항 Cold Resistance', 'Mana'))
+  const { el } = openAffixPopover({
+    anchor: document.body.appendChild(document.createElement('button')),
+    title: 't', subtitle: 's', list, currentClass: 'Ring',
+    uniques: { u: [first, second] }, startMode: 'unique', onAdd: vi.fn(), onAddUnique: vi.fn(),
+  })
+  const filter = (q) => {
+    const input = el.querySelector('.ba-uq-pool-find')
+    input.value = q; input.dispatchEvent(new Event('input'))
+    return [...el.querySelectorAll('.ba-uq-pool .ba-uq-row')].filter(r => !r.hidden).map(r => r.querySelector('.ba-uq-text').textContent)
+  }
+  expect(filter('fire')).toEqual(['화염 저항 Fire Resistance'])
+  expect(filter('ㅎㅇㅈㅎ')).toEqual(['화염 저항 Fire Resistance'])
+  ;[...el.querySelectorAll('.ba-uq-item')].find(b => b.querySelector('.ba-uq-item-name').textContent === 'B Ring').click()
+  expect(filter('fire')).toEqual([])
+  expect(filter('cold')).toEqual(['냉기 저항 Cold Resistance'])
+  expect(filter('')).toHaveLength(14)
 })

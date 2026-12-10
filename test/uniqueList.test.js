@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import table from '../src/lib/uniqueMods.poe2.json'
 import affixes from '../src/lib/statAffixes.poe2.json'
-import { lineState, lineRange, findUniques, cleanLineValue, uniqueCorruptionLines, uniqueMiscFilters } from '../src/lib/uniqueList.js'
+import { lineState, lineRange, findUniques, createPreparedUniqueFinder, cleanLineValue, uniqueCorruptionLines, uniqueMiscFilters } from '../src/lib/uniqueList.js'
 
 // 실제 표(uniqueMods.poe2.json)의 줄로 고정한다 — 고르기 규칙이 틀려도 화면은 조용히 틀린 조건을 넣는다.
 const greed = table.u.find((e) => e.n === '탐욕의 포옹')
@@ -101,5 +101,56 @@ describe('uniqueMods.poe1.json — PoE1 고유 표', () => {
   it('설명문 줄(괄호로 감싼 도움말)은 싣지 않는다', () => {
     const lines = poe1.u.flatMap((e) => [...(e.i ?? []), ...(e.f ?? [])])
     expect(lines.filter((l) => /^\(.*\)$/s.test(l.t) && !/\d/.test(l.t.slice(1, 3)))).toEqual([])
+  })
+})
+
+
+describe('팝오버 단위 고유 검색 색인', () => {
+  const ring = { n: '카오스 고리 Chaos Ring', b: '금반지', c: 'Ring', f: [{ t: '화염 저항' }] }
+  const armour = { n: '황금 갑옷 Golden Armour', b: '금갑옷', c: 'Body_Armour', f: [{ t: '화염 저항' }], m: [{ t: '생명력' }] }
+  const source = { u: [ring, armour] }
+
+  it('빈 검색은 색인이나 타락 줄을 준비하지 않고, 고른 클래스 순서가 달라져도 검색 범위를 유지한다', () => {
+    const name = vi.fn(() => ring.n)
+    const tracked = { ...ring, get n() { return name() } }
+    const corruption = vi.fn(() => [])
+    const finder = createPreparedUniqueFinder({ u: [tracked, armour] }, '함양', corruption)
+    expect(finder.find('', 'Ring')).toEqual([tracked])
+    expect(name).not.toHaveBeenCalled()
+    expect(corruption).not.toHaveBeenCalled()
+    expect(finder.find('화염 저항', 'Ring')).toEqual([tracked, armour])
+    expect(corruption).not.toHaveBeenCalled()
+    name.mockClear()
+    expect(finder.find('화염 저항', 'Body_Armour')).toEqual([armour, tracked])
+    // byName은 다른 클래스 사이에는 필요 없다. 새 색인을 만들지 않았다.
+    expect(name).not.toHaveBeenCalled()
+    finder.clear()
+    expect(finder.find('화염 저항', 'Ring')).toEqual([tracked, armour])
+    expect(name).toHaveBeenCalled()
+  })
+
+  it('준비한 타락 색인은 항목마다 자신의 줄만 쓴다. 다른 검색에서 콜백을 반복하지 않는다', () => {
+    const eligible = (e) => e === ring ? [{ t: '최대 마나 증가' }] : [{ t: '최대 생명력 증가' }]
+    const corruption = vi.fn(eligible)
+    const finder = createPreparedUniqueFinder(source, '함양', corruption)
+    const terms = ['Chaos 최대 마나', 'Golden 최대 마나', 'ㄱㄷ', '함양', '화염 저항 | 최대 마나', ', |', 'ＣＨＡＯＳ', '없는이름zzz']
+    for (const q of terms) for (const cls of ['Ring', 'Body_Armour', null]) {
+      expect(finder.find(q, cls)).toEqual(findUniques(source, q, cls, '함양', eligible))
+    }
+    expect(corruption).toHaveBeenCalledTimes(2)
+    finder.clear()
+    finder.find('최대 마나', null)
+    expect(corruption).toHaveBeenCalledTimes(4)
+  })
+
+  it('새 표·레벨·언어 범위는 이전 finder의 색인이나 타락 줄을 공유하지 않는다', () => {
+    const finder1 = createPreparedUniqueFinder(source, '함양', e => e === ring ? [{ t: '최대 마나' }] : [])
+    expect(finder1.find('최대 마나', null)).toEqual([ring])
+    const newer = { n: 'New Ring', b: 'Silver Ring', c: 'Ring' }
+    const finder2 = createPreparedUniqueFinder({ u: [newer] }, '삿된', () => [])
+    expect(finder2.find('최대 마나', null)).toEqual([])
+    expect(finder2.find('New Ring', 'Body_Armour')).toEqual([newer])
+    expect(finder2.find('', 'Body_Armour')).toEqual([])
+    expect(finder1.find('최대 마나', null)).toEqual([ring])
   })
 })

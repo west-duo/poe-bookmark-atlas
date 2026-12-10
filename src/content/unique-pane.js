@@ -8,7 +8,7 @@
 // 바알 함양 줄(빨강)을 고르면 넣을 때 기타 필터 「함양된 바알 고유: 예」도 함께 켠다(부르는 쪽).
 // 함양 오브는 속성을 **최대 2개까지** 바꾼다(오브 설명) — 빨간 줄 둘을 모두 필수로 둘 수 있다.
 
-import { findUniques, lineState, lineRange, cleanLineValue, uniqueKey, pickable } from '../lib/uniqueList.js'
+import { createPreparedUniqueFinder, lineState, lineRange, cleanLineValue, uniqueKey, pickable } from '../lib/uniqueList.js'
 import { fuzzyAlternatives, createFuzzyScorer } from '../lib/fuzzySearch.js'
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
@@ -47,6 +47,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     if (!corruptionCache.has(entry)) corruptionCache.set(entry, corruptionForUnique(entry) ?? [])
     return corruptionCache.get(entry)
   }
+  const uniqueFinder = createPreparedUniqueFinder(availableTable, W.short, corruptionForUnique && corruptionLines)
   const root = el(doc, 'div', 'ba-uq')
   const listEl = el(doc, 'div', 'ba-uq-list')
   listEl.setAttribute('role', 'listbox')
@@ -56,6 +57,11 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
 
   let term = ''
   let cls = null
+  let poolScorerReleases = [] // 현재 상세의 무작위 풀 색인만
+  const clearPoolScorers = () => {
+    for (const release of poolScorerReleases) release()
+    poolScorerReleases = []
+  }
   let shown = []
   let active = null // 오른쪽에 보이는 고유(표 항목)
   let corruptionOpen = true
@@ -71,7 +77,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   function setQuery(nextTerm, nextCls) {
     term = nextTerm ?? ''
     cls = nextCls ?? null
-    shown = findUniques(availableTable, term, cls, W.short, corruptionForUnique && corruptionLines)
+    shown = uniqueFinder.find(term, cls)
     // 고른 고유가 목록에 남아 있으면 그대로, 아니면 첫 항목을 보인다(검색 중 오른쪽이 비지 않게)
     if (!active || !shown.includes(active)) active = shown.find((e) => pickedUnique && uniqueKey(e) === pickedUnique) ?? shown[0] ?? null
     renderList()
@@ -107,6 +113,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   }
 
   function renderDetail() {
+    clearPoolScorers()
     detail.innerHTML = ''
     const e = active
     if (!e) return
@@ -279,16 +286,22 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
       q.setAttribute('aria-label', `${line.t}에서 찾기`)
       // 처음 순서 — 검색을 지우면 되돌린다. 줄은 이 칸 뒤에 붙으므로 첫 입력 때 잡는다.
       let original = null
+      let poolScorer = null
+      poolScorerReleases.push(() => { poolScorer = null })
       q.addEventListener('input', () => {
         original ??= [...wrap.querySelectorAll('.ba-uq-row')]
         // 속성 목록과 같은 퍼지 매처(쉼표·| 는 「또는」). 검색 중에는 같은 부모(소분류) 안에서 맞은 정도가 높은 줄을 위로 올린다.
         const alts = fuzzyAlternatives(q.value)
-        const scorer = alts.length ? createFuzzyScorer(original, (r) => [r.querySelector('.ba-uq-text')?.textContent ?? '']) : null
+        const scorer = alts.length ? (poolScorer ??= createFuzzyScorer(original, (r) => [r.querySelector('.ba-uq-text')?.textContent ?? ''])) : null
         const score = new Map()
-        for (const r of original) {
-          const s = scorer ? scorer.bestScore(alts, r) : 0
-          r.hidden = s < 0
-          score.set(r, s)
+        try {
+          for (const r of original) {
+            const s = scorer ? scorer.bestScore(alts, r) : 0
+            r.hidden = s < 0
+            score.set(r, s)
+          }
+        } finally {
+          scorer?.clearScores()
         }
         const order = alts.length ? [...original].sort((a, b) => score.get(b) - score.get(a)) : original
         // 부모(풀·소분류)마다 지금 순서와 다를 때만 옮긴다 — 875줄 풀에서 매 입력마다 전부 옮기지 않게
@@ -545,7 +558,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
   }
 
   // current — 오른쪽에 보이는 고유. 줄을 하나도 고르지 않았어도 이름(검색칸)·유형·희귀도만 넣을 수 있다(사용자 요청 2026-09-24)
-  return { el: root, setQuery, picks, clear, count: () => picked.size, current: () => active }
+  return { el: root, setQuery, picks, clear, clearSearchIndexes: () => { uniqueFinder.clear(); clearPoolScorers() }, count: () => picked.size, current: () => active }
 }
 
 /** 결과를 받은 때 — 저장해 둔 결과(최대 7일)를 다시 보여 줄 때 얼마나 된 것인지 알린다. */
