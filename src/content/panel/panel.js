@@ -25,6 +25,19 @@ const discordUrl = chrome.runtime.getURL(discordIcon)
 const ECON_ITEMS = { poe1: 'https://seominugi.com/poe1/economy/items', poe2: 'https://seominugi.com/poe2/economy/items' }
 const ECON_TREND = { poe1: 'https://seominugi.com/poe1/economy/trends', poe2: 'https://seominugi.com/poe2/economy/trends' }
 
+// ── 리그 이관 투어 스텝의 예시 그림 ───────────────────────────────
+// 실제 띠·실패 카드와 같은 클래스로 그린다 — 모양이 바뀌면 예시도 따라온다. 눌러도 아무 일이 없게(ba-tour-mock)
+// 하고 화면 낭독기에는 숨긴다(설명은 본문에 이미 있다). 투어 본문은 <p> 안에 들어가므로 div 가 아니라 span 으로 쓴다.
+const TOUR_MIGRATE_MOCK =
+  '<span class="ba-tour-mock" aria-hidden="true">' +
+    `<span class="ba-wnudge ba-lnudge stopped"><span class="ba-wnudge-tx">${icon('clock', 12)}<span><b>12개 옮김</b> · 8개 남음 · 1개 옮길 수 없음</span></span>` +
+    '<span class="ba-wnudge-go ba-lnudge-go">53초 뒤 이어서 옮기기</span>' +
+    '<span class="ba-lnudge-sub">거래소 요청 제한으로 멈췄어요. 잠시 뒤 다시 누르면 남은 것부터 이어서 옮겨요.</span></span>' +
+    `<span class="ba-migfail"><span class="ba-migfail-h">${icon('alert', 11)}새 리그(으)로 옮길 수 없음</span>` +
+    '<span class="ba-migfail-tx">오래된 검색 링크가 거래소에서 만료됐고, 검색 조건이 저장돼 있지 않아 다시 만들 수 없어요.</span>' +
+    `<span class="ba-migfail-btns"><span class="ba-migfail-btn">${icon('search', 12)}지난 리그 링크 그대로 열기</span></span></span>` +
+  '</span>'
+
 // ── 설정 둘러보기 (5스텝) ──────────────────────────────────────────
 // 항목 옆 ? 툴팁과 **같은 말을 반복하지 않는다.** 툴팁은 '무엇을 정하는가'를 답하고,
 // 여기서는 '언제 바꾸고 싶어지는가'를 말한다 — 그게 안 되면 두 번 쓴 값이 없다.
@@ -1531,6 +1544,12 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     { sel: '.ba-cond--add', sel2: '.ba-cond', title: '조건 칩으로 능력치만 빌리기', body: '카드의 "조건 N개" 칩을 누르면 그 검색의 능력치가 지금 검색에 더해져요. 묶음으로 등록할 정도는 아니고 저 조건 하나만 가져오고 싶을 때 씁니다. 마우스를 올리면 어떤 조건인지 미리 볼 수 있어요.' },
     { sel: '.ba-price-pill', title: '검색 시점 시세', body: '가격에 마우스를 올리면 검색 당시 매물 기준 시세(빠르게 팔리는 가격)를 보여줘요. 북마크를 열면 최신 시세로 갱신됩니다.' },
     { sel: '.ba-more', since: '0.9.0', title: '카드 액션 모음', body: '⋯ 를 누르면 <b>라이브로 열기</b>, 검색 링크 복사, 내 리그로 다시 검색, 최근 검색으로 갱신, 조건 묶음으로 등록, 이름 변경, 다른 폴더로 이동, 삭제 메뉴가 떠요. "라이브로 열기"는 거래소의 라이브 검색을 켠 채로 새 탭에서 열어, 조건에 맞는 새 매물이 올라오면 바로 나타나요. "다른 폴더로 이동"은 전체 북마크가 뜨는 창이 열려서, 누른 것 말고 다른 북마크도 체크해 한 번에 옮길 수 있어요. 리그가 바뀌어 깨진 북마크는 "내 리그로 다시 검색"으로 되살립니다.' },
+    // 리그 이관 띠는 지난 리그 북마크가 있을 때만 그려진다 — 시즌 첫날에야 처음 보는 사람이 대부분이다.
+    // 그래서 띠가 없으면 북마크 제목을 가리키고, 카드 안에 띠·「옮길 수 없음」 카드의 작은 예시(TOUR_MIGRATE_MOCK)를 그린다.
+    // 알맹이는 버튼이 아니라 **덜 옮기고 멈추는 것이 정상**이라는 것 — 모르면 "옮기기가 안 된다" 제보가 된다(2026-12-10 사용자 지적).
+    // 선택자는 섹션 안으로 좁힌다 — 그냥 .ba-lnudge 면 띠가 없을 때 카드 안의 예시 그림(같은 클래스)을 가리킨다.
+    { sel: '.ba-sec .ba-lnudge', sel2: '.ba-sec-title[data-sec="bookmarks"]', since: '1.1.0', title: '새 리그가 열리면 — 북마크 한 번에 옮기기',
+      body: '지난 리그 북마크가 있으면 목록 위에 띠가 떠요. <b>모두 옮기기</b>를 두 번 누르면 이름·폴더는 그대로 두고 링크만 지금 리그로 바꿉니다. 오래된 링크는 거래소에 하나씩 <b>천천히</b> 물어보느라 <b>한 번에 20개</b>까지, 요청 제한에 걸리면 <b>스스로 멈춰요</b> — 띠가 몇 개 옮겼고 몇 개 남았는지와 이유를 알려 주고, 다시 누르면 이어서 옮깁니다. 거래소에서 만료돼 다시 만들 수 없는 북마크는 카드에 <b>이유와 할 일</b>이 붙어요.' + TOUR_MIGRATE_MOCK },
     { sel: '.ba-folder-ic[data-id]', title: '폴더 색상 구분', body: '폴더 아이콘을 클릭하면 색을 바꿀 수 있어요. 색으로 분류하면 원하는 폴더를 한눈에 찾습니다.' },
     { sel: '.ba-action-row', title: '정리 도구', body: '모든 폴더 접기·펼치기와 새 폴더 추가가 여기 모여 있어요.' },
     { sel: '.ba-io-group', title: '백업 · 공유 (JSON)', body: '북마크를 JSON 파일로 내보내 백업하거나 다른 사람과 공유할 수 있어요. 받은 JSON은 가져오기로 합쳐집니다. 특정 폴더만 내보내려면 폴더 헤더의 ⬇ 아이콘을 쓰세요.' },
@@ -1570,7 +1589,9 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
   // 0.14.0: 속성 목록(PoE2 전용) · 고유/비고유 테두리 색 — 2스텝(PoE1 은 1스텝).
   // 0.15.0: 속성 목록 고유 모드(PoE2 전용) — 1스텝(PoE1 은 0스텝이라 조용히 넘긴다).
   // 0.15.1: 0.15.0 이 심사 중에 대체돼 사용자가 고유 모드 스텝을 못 봤을 수 있다 — 같은 스텝을 0.15.1 로 옮겨 다시 보인다.
-  const WHATS_NEW_VERSION = '0.15.1'
+  // 1.1.0: 리그 이관 띠 — 멈춤·남음·옮길 수 없는 이유(#154). 이미 투어를 본 사용자가 시즌 첫날 "안 옮겨진다"로
+  //        읽지 않게, 다음 릴리즈에 한 번 보여 준다. 키는 manifest 버전과 묶여 있지 않다(같은 값이면 된다).
+  const WHATS_NEW_VERSION = '1.1.0'
   /**
    * 게임 전용 스텝을 걸러낸다. 스텝에 `game` 이 없으면 두 게임 공통이다.
    * 여기서 걸러야 하는 이유: PoE1 사용자에게 티어 칩 스텝을 보여주면 가리킬 대상도 없고
