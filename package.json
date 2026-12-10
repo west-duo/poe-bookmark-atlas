@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "postbuild": "node scripts/check-fuzzy-ko-license.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -18,6 +19,6 @@
     "vitest": "^2.1.0"
   },
   "dependencies": {
-    "fastest-levenshtein": "1.0.16"
+    "@west-duo/fuzzy-ko": "0.1.0"
   }
 }

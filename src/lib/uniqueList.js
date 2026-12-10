@@ -8,7 +8,7 @@
 //         o?: 1(빌드 때 거래소 매물에서 본 속성), was?: 목록에 고정처럼 적혀 있던 변형 문구 }
 
 import { displayText } from './uniqueObserved.js'
-import { fuzzyAlternatives, fuzzyScore, fuzzyTokenScores } from './fuzzySearch.js'
+import { fuzzyAlternatives, createFuzzyScorer } from './fuzzySearch.js'
 
 /** 고른 PoE2 고유의 타락 후보. 거래소 조건과 값은 비고유 속성 목록과 같은 부위 표에서 읽는다. */
 export function uniqueCorruptionLines(entry, { affixes, statMap, ilvlMax = null }) {
@@ -124,7 +124,7 @@ const byName = (a, b) => a.n.localeCompare(b.n, 'ko')
 /**
  * 고유 목록 — 검색어가 없으면 그 유형의 고유만, 있으면 **모든 유형**에서 찾는다(이름으로 찾는 사람이 유형을 먼저 고르지 않는다).
  * 검색은 속성 목록과 같은 퍼지 매처(fuzzySearch.js)다: 띄어 쓴 조각마다 이름·베이스·속성 문구 어딘가에 맞으면 맞는다
- * (순서 무관, 공백 무시, 초성·글자 빠짐·오타 하나). 쉼표·`|` 로 나누면 「또는」. 「함양」(PoE1 은 「삿된」) 조각은 변이 속성이 있는 고유에 맞는다.
+ * (순서 무관, 공백 무시, 초성·글자 빠짐·공용 패키지 오타 매칭). 쉼표·`|` 로 나누면 「또는」. 「함양」(PoE1 은 「삿된」) 조각은 변이 속성이 있는 고유에 맞는다.
  * 정렬: 지금 유형 → 이름에 맞음 → 본래 속성까지 일치(타락 후보로만 맞은 것은 뒤) → 맞은 정도(이름 일치에 가산) → 가나다.
  * @param {{u:Array<object>}|null} table
  * @param {string} term
@@ -140,26 +140,28 @@ export function findUniques(table, term, cls, mutationWord = '함양', corruptio
   const intrinsicHits = new Set()
   const nameHits = new Set()
   const scores = new Map()
+  const fieldsOf = (e) => [e.n, e.b, ...LINE_KINDS.flatMap((k) => (e[k] ?? []).flatMap((l) => [l.t, l.was ?? ''])), e.m?.length ? mutationWord : '']
+  const ownScorer = createFuzzyScorer(all, fieldsOf, 1)
+  const nameScorer = createFuzzyScorer(all, (e) => [e.n])
   for (const e of all) {
     // 이름(첫 필드 — 맞으면 +8) · 베이스 · 속성 문구. 베이스까지 가산하면 「화려한 건틀릿」 같은 베이스 일치가 이름 일치와 동점이 된다. was — 매물 관찰로 무작위 풀이 된 줄의 원래 문구(「시작 지점」 · 「칼구르」로도 찾게)
-    const fields = [e.n, e.b, ...LINE_KINDS.flatMap((k) => (e[k] ?? []).flatMap((l) => [l.t, l.was ?? ''])), e.m?.length ? mutationWord : '']
     let corruption = null // 타락 줄은 필요할 때 한 번만 만든다
     // 「또는」 덩어리마다 따로 맞춰 보고 가장 높은 것을 쓴다. 본래 속성만으로 맞은 덩어리가 있으면 「본래 일치」다.
     let best = -1
     let intrinsic = false
     for (const tokens of alts) {
-      const own = fuzzyTokenScores(tokens, fields, 1)
+      const own = ownScorer.tokenScores(tokens, e)
       let total = own.reduce((s, x) => s + x, 0)
       const ownAll = own.every((x) => x > 0)
       if (!ownAll) {
         if (!corruptionForUnique) continue
-        corruption ??= corruptionForUnique(e).map((line) => line.t)
-        const extra = fuzzyTokenScores(tokens.filter((_, i) => !own[i]), corruption)
+        corruption ??= createFuzzyScorer([e], () => corruptionForUnique(e).map((line) => line.t))
+        const extra = corruption.tokenScores(tokens.filter((_, i) => !own[i]), e)
         if (extra.some((x) => !x)) continue
         total += extra.reduce((s, x) => s + x, 0)
       }
       if (ownAll) intrinsic = true
-      if (fuzzyScore(tokens, [e.n]) >= 0) nameHits.add(e)
+      if (nameScorer.tokenScores(tokens, e).every((s) => s > 0)) nameHits.add(e)
       best = Math.max(best, total)
     }
     if (best < 0) continue
