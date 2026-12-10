@@ -38,6 +38,26 @@ describe('buildItemMap', () => {
     expect('루비 반지' in map).toBe(false)
   })
 
+  it('변형 젬이 기본 젬 이름을 덮지 않는다 (제보 2026-12-10, 카카오 PoE1 목록 그대로)', () => {
+    const gems = {
+      result: [{
+        label: '젬',
+        entries: [
+          { type: '망령 소환' },
+          { type: '망령 소환', text: '덧없음의 망령 소환', disc: 'alt_x' },
+          // 기본형이 변형보다 뒤에 와도 같아야 한다
+          { type: '수호자 기동', text: '징벌의 수호자 기동', disc: 'alt_x' },
+          { type: '수호자 기동' },
+        ],
+      }],
+    }
+    const m = buildItemMap(gems)
+    expect(itemTypeText('망령 소환', m)).toBe('망령 소환')
+    expect(itemTypeText('수호자 기동', m)).toBe('수호자 기동')
+    expect(itemTypeText({ option: '망령 소환', discriminator: 'alt_x' }, m)).toBe('덧없음의 망령 소환')
+    expect(itemTypeText({ option: '수호자 기동', discriminator: 'alt_x' }, m)).toBe('징벌의 수호자 기동')
+  })
+
   it('빈 값도 안전하게 다룬다', () => {
     expect(buildItemMap(null)).toEqual({})
     expect(buildItemMap({ result: [{}] })).toEqual({})
