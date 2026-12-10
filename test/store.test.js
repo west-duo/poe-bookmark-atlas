@@ -5,7 +5,7 @@ import {
   addBookmark, overwriteBookmark, moveBookmark,
   listFolders, addFolder, renameFolder, deleteFolder, markUsedByUrl, removeStaleBookmarks, findBookmark,
   exportBookmarksJSON, importBookmarksJSON, moveFolder, setFolderColor, FOLDER_PALETTE,
-  backfillQuery, migrateBookmarkLeague, needsTourDemo, seedDemoData, clearDemoData,
+  backfillQuery, migrateBookmarkLeague, markMigrateFailed, needsTourDemo, seedDemoData, clearDemoData,
   needsConditionSetDemo, seedDemoSets, clearDemoSets,
   listConditionSets, addConditionSet, removeConditionSet, renameConditionSet, moveConditionSet, moveBookmarks,
   moveConditionSetBefore, restoreConditionSet, restoreFolder,
@@ -566,6 +566,33 @@ describe('리그 이관', () => {
     expect(after.order).toBe(7)
     expect(after.query).toEqual(Q) // 조건은 그대로 → 다음 리그에도 다시 이관 가능
     expect(after.lastUsedAt).toBeGreaterThan(0) // 방금 사용 → '오래됨' 경고 해제
+  })
+
+  it('리그 이관 실패 사유: 남기고, 옮기거나 덮어쓰면 지우고, 가져오기로는 넘어오지 않는다', async () => {
+    const a = await addBookmark(rec({ league: '지난리그', dedupeKey: 'ka' }), 'A')
+    const b = await addBookmark(rec({ league: '지난리그', dedupeKey: 'kb' }), 'B')
+    expect(await markMigrateFailed(a.id, 'expired', '새리그')).toBe(true)
+    expect(await markMigrateFailed(b.id, 'http', '새리그')).toBe(true)
+    const h = await addHistory(rec({ dedupeKey: 'kh' }))
+    expect(await markMigrateFailed(h.id, 'expired', '새리그')).toBe(false) // 히스토리는 대상이 아니다
+    let all = await listByKind('bookmark', 'poe2')
+    expect(all.find((r) => r.id === a.id).migrateFail).toMatchObject({ reason: 'expired', league: '새리그' })
+
+    // 내보낸 파일을 다른 PC 에서 가져오면 그쪽에서 다시 시도해 볼 일이다 — 사유는 따라가지 않는다
+    const { json } = await exportBookmarksJSON('poe2')
+    globalThis.__resetChromeMock()
+    await importBookmarksJSON('poe2', json)
+    expect((await listByKind('bookmark', 'poe2')).every((r) => !r.migrateFail)).toBe(true)
+
+    globalThis.__resetChromeMock()
+    const c = await addBookmark(rec({ league: '지난리그', dedupeKey: 'kc' }), 'C')
+    const d = await addBookmark(rec({ league: '지난리그', dedupeKey: 'kd' }), 'D')
+    await markMigrateFailed(c.id, 'lookup', '새리그')
+    await markMigrateFailed(d.id, 'expired', '새리그')
+    await migrateBookmarkLeague(c.id, 'https://poe.kakaogames.com/trade2/search/poe2/새리그/n', '새리그')
+    await overwriteBookmark(d.id, rec({ league: '새리그', dedupeKey: 'kd2' }))
+    all = await listByKind('bookmark', 'poe2')
+    expect(all.every((r) => !r.migrateFail)).toBe(true)
   })
 
   it('migrateBookmarkLeague: 없는 id·히스토리는 false', async () => {

@@ -1177,6 +1177,20 @@
    두 번 누르는 확인(armed)은 삭제의 armed 와 같은 신호색을 쓴다. 도는 중 숫자가 흔들리지 않게 고정폭 숫자. */
 .ba-lnudge-go { white-space: normal; text-align: center; max-width: 100%; font-variant-numeric: tabular-nums; }
 .ba-lnudge-go.armed { color: #fecdd3; background: rgba(244, 63, 94, 0.32); border-color: #f43f5e; }
+/* 일괄 이관이 멈춘 뒤 — 결과 한 줄 + 멈춘 이유 한 줄(.ba-lnudge-sub, 띠 전체 폭). 멈춤은 경고 톤으로 구분한다. */
+.ba-lnudge.stopped { background: var(--ba-warn-soft); border-color: var(--ba-warn-line); }
+.ba-lnudge.stopped .ba-wnudge-tx b, .ba-lnudge.stopped .ba-wnudge-tx .ba-ic { color: var(--ba-warn); }
+.ba-lnudge-sub { flex: 1 0 100%; font-size: 11px; line-height: 1.55; color: var(--ba-text-muted); }
+/* 리그 칩 뒤 「· 남음」 — 일괄 이관이 멈춰 아직 차례가 안 온 카드 */
+.ba-rl-wait { font-weight: 800; }
+/* 옮길 수 없는 카드의 이유 줄 — 카드 폭 전체를 쓴다(.ba-row 는 flex-wrap). panel.css 에 border-box 가 없어 폭은 flex-basis 로만 잡는다. */
+.ba-migfail { flex: 1 0 100%; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 5px; margin-top: 2px; padding: 7px 9px; border-radius: 7px; background: var(--ba-danger-soft); border: 1px solid var(--ba-danger-line); }
+.ba-migfail-h { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; color: #fda4af; }
+.ba-migfail-tx { font-size: 11px; line-height: 1.55; color: var(--ba-text); }
+.ba-migfail-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.ba-migfail-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; cursor: pointer; color: var(--ba-text); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); transition: background .15s, color .15s; }
+@media (hover: hover) and (pointer: fine) { .ba-migfail-btn:hover { background: rgba(255,255,255,0.12); } }
+.ba-migfail-btn:focus-visible { outline: 2px solid var(--ba-violet-2); outline-offset: 1px; }
 /* 오래됨(stale) 배지 — 삭제 동작이라 로즈(위험)색 */
 .ba-attn--del { color: #fda4af; background: var(--ba-danger-soft); border-color: var(--ba-danger-line); }
 

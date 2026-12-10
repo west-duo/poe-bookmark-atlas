@@ -2,7 +2,7 @@ import {
   listByKind, listFolders, moveBookmark, overwriteBookmark,
   addFolder, renameFolder, deleteFolder, restoreFolder, promoteToBookmark, remove, removeStaleBookmarks, clearHistory, rename, findBookmark,
   exportBookmarksJSON, importBookmarksJSON, moveFolder, reorderFolder, setFolderColor, FOLDER_PALETTE, isAllowedTradeUrl, isAllowedIconUrl,
-  migrateBookmarkLeague, moveBookmarks,
+  migrateBookmarkLeague, markMigrateFailed, moveBookmarks,
   clearFolderBookmarks, removeBookmarks, restoreRecords, restoreScope, backupBookmarksJSON,
   listWatched, removeWatch, applyWatchStatus,
 } from '../../store/store.js'
@@ -99,7 +99,7 @@ let focusGripId = null // 키보드 재정렬 후 포커스 복원 대상
 let focusBookmarkId = null // 저장·승격 후 스크롤·강조 대상
 
 // 접근성: 아이콘 액션(span)을 키보드 포커스·활성화·라벨 가능하게 (role=button + tabindex + aria-label + Enter/Space)
-const A11Y_SEL = '.ba-copy, .ba-over, .ba-rename, .ba-move, .ba-del, .ba-star, .ba-hist-del, .ba-open, .ba-attn[data-act], .ba-folder-rename, .ba-folder-export, .ba-folder-clear, .ba-folder-del, .ba-folder-select, .ba-folder-moveall, .ba-bsel, .ba-folder-ic[data-id], .ba-sort-seg, .ba-import, .ba-export, .ba-sec-title[data-sec], .ba-wnudge-x, .ba-lnudge-x'
+const A11Y_SEL = '.ba-copy, .ba-over, .ba-rename, .ba-move, .ba-del, .ba-star, .ba-hist-del, .ba-open, .ba-attn[data-act], .ba-folder-rename, .ba-folder-export, .ba-folder-clear, .ba-folder-del, .ba-folder-select, .ba-folder-moveall, .ba-bsel, .ba-folder-ic[data-id], .ba-sort-seg, .ba-import, .ba-export, .ba-sec-title[data-sec], .ba-wnudge-x, .ba-lnudge-x, .ba-migfail-btn'
 function applyA11y(listEl) {
   listEl.querySelectorAll(A11Y_SEL).forEach((el) => {
     if (el.matches('button, a, input')) return
@@ -232,6 +232,7 @@ const STALE_MS = 14 * 24 * 60 * 60 * 1000 // 14일 — 이후엔 만료 가능�
 // 행 리그 칩 툴팁 — 없어진 리그 섹션 배지(.ba-league-badge)의 문구를 그대로 계승한다.
 const PAST_LEAGUE_TIP = ' — 이미 끝난 리그예요.\n링크를 열어도 저장 당시 조건이 그대로 재현되지 않습니다.\n북마크를 열거나 ⋯ → \'내 리그로 다시 검색\'을 쓰면 지금 리그로 되살릴 수 있어요.'
 const OTHER_LEAGUE_TIP = ' — 지금 보고 있는 리그가 아니에요.'
+const WAITING_LEAGUE_TIP = ' — 아직 옮기지 않았어요.\n일괄 옮기기가 중간에 멈춰 차례가 오지 않은 북마크예요.\n목록 위 띠를 다시 누르면 이어서 옮겨요.'
 
 /**
  * 리그가 "아직 열려 있는지"를 거래소 리그 목록(/api/trade(2)/data/leagues = 현재 리그만 반환) 기준으로 판정한다.
@@ -584,8 +585,18 @@ function rowHtml(r, kind, lg, currentLeague, selected) {
   // **다를 때만** 띄운다 — 대부분의 북마크는 지금 리그라 항상 붙이면 노이즈만 된다.
   // 리그를 판정할 근거가 없으면(currentLeague=null) 조용히 넘어간다: 틀린 표식이 없는 것보다 나쁘다.
   const otherLeague = !!(r.league && currentLeague && r.league !== currentLeague)
+  // 일괄 이관 뒤의 두 상태를 카드가 스스로 말하게 한다 — 토스트는 사라지고, 리그 칩만 남으면 "안 옮겨졌다"로 읽힌다.
+  //  · 옮길 수 없음: 이유와 할 일을 카드 아래 한 줄로(다시 해도 같은 실패라 북마크에 남겨 둔 사유)
+  //  · 남음: 일괄 이관이 요청 제한 등으로 멈춰 아직 차례가 안 온 것 — 띠를 다시 누르면 이어서 옮긴다
+  const failReason = pastLeague ? migrateFailOf(r, currentLeague) : null
+  const failInfo = failReason ? (MIGRATE_FAIL_CARD[failReason] || MIGRATE_FAIL_CARD_DEFAULT) : null
+  const waiting = pastLeague && !failReason && !!(bulk.last && bulk.last.stopped) && !bulk.running && migratable(r) && sameHostUrl(r.url)
+  const leagueTip = leagueName + (waiting ? WAITING_LEAGUE_TIP : pastLeague ? PAST_LEAGUE_TIP : OTHER_LEAGUE_TIP)
   const leagueChip = otherLeague
-    ? `<span class="ba-rowleague${pastLeague ? ' past' : ''}" data-tip="${escapeHtml(leagueName + (pastLeague ? PAST_LEAGUE_TIP : OTHER_LEAGUE_TIP))}">${icon('trophy', 10)}<span class="ba-rl-n">${escapeHtml(leagueName)}</span></span>`
+    ? `<span class="ba-rowleague${pastLeague ? ' past' : ''}" data-tip="${escapeHtml(leagueTip)}">${icon('trophy', 10)}<span class="ba-rl-n">${escapeHtml(leagueName)}</span>${waiting ? '<span class="ba-rl-wait">· 남음</span>' : ''}</span>`
+    : ''
+  const failBlock = failInfo
+    ? `<div class="ba-migfail" role="note"><span class="ba-migfail-h">${icon('alert', 11)}${escapeHtml(lg.name(currentLeague))}(으)로 옮길 수 없음</span><span class="ba-migfail-tx">${escapeHtml(failInfo.text)}</span><span class="ba-migfail-btns">${failInfo.retry ? `<span class="ba-migfail-btn ba-migrate" data-id="${r.id}">${icon('refresh', 12)}다시 시도</span>` : ''}<span class="ba-migfail-btn ba-migfail-open" data-url="${encodeURIComponent(r.url)}">${icon('search', 12)}${escapeHtml(leagueName)} 링크 그대로 열기</span></span></div>`
     : ''
   const migrateAct = migratable(r)
     ? `<span class="ba-act relg ba-migrate" data-id="${r.id}">${icon('trophy', 13)}내 리그로 다시 검색</span>`
@@ -599,6 +610,7 @@ function rowHtml(r, kind, lg, currentLeague, selected) {
       <span class="ba-l1l">${selBox}<span class="ba-grip" draggable="true" data-id="${r.id}" data-tip="드래그해 순서·폴더 이동&#10;정렬이 &#39;순서&#39;로 바뀝니다">${icon('grip', 14)}</span>${thumb}<span class="ba-open"${rarityAttr} data-tip="${title}&#10;${rarityLine}────────&#10;${openTip()}">${icon('search', 13)}<b>${title}</b></span></span>
     </div>
     <div class="ba-meta-row">${attn}${leagueChip}${condSummaryChip}${price ? `<span class="ba-price-pill"${priceTip ? ` data-tip="${priceTip}&#10;북마크를 열면 최신 시세로 갱신돼요."` : ''}>${price}</span>` : ''}${actBar(r)}<span class="ba-more" data-tip="카드 액션 (복사·갱신·이름·이동·삭제)">${icon('more', 16)}</span></div>
+    ${failBlock}
     <div class="ba-actions-pop" hidden>
       <span class="ba-actpop-time">${icon('clock', 11)}${fmtTime(when)}</span>
       <span class="ba-act live ba-live" data-id="${r.id}" data-url="${encodeURIComponent(r.url)}" data-tip="새 탭에서 열고 거래소의 라이브 검색을 자동으로 켭니다.&#10;조건에 맞는 새 매물이 올라오면 그 탭에 바로 나타나요.">${icon('refresh', 13)}라이브로 열기</span>
@@ -718,9 +730,9 @@ let bulkWatchCancel = false
 let leagueNudgeDismissed = ''
 // 일괄 이관 상태 — 렌더마다 새로 생기는 bindAll 지역 변수에 두면 도는 중 재렌더(거래소 검색 → records-changed)에서
 // 진행 표시가 사라지고 단건 이관과 겹친다(독립 검토). 띠는 이 상태로 다시 그린다.
-const bulk = { running: false, cancel: false, armed: false, i: 0, n: 0, blockedUntil: 0 }
-// 이번 화면에서 옮기지 못한 북마크 — 만료·조건 없음처럼 다시 눌러도 같은 결과인 것을 띠의 개수와 대상에서 뺀다.
-const bulkFailedIds = new Set()
+// last = 마지막으로 끝난 일괄 이관의 결과. 남은 북마크가 있으면 띠가 "N개 중 M개 옮김 · K개 남음"과 멈춘 이유를 보여 준다
+// (제보 우려 2026-12-10: 멈춘 뒤 띠가 처음 문구로 돌아가면 "덜 옮기고 끝났다"가 고장으로 읽힌다).
+const bulk = { running: false, cancel: false, armed: false, i: 0, n: 0, blockedUntil: 0, last: null }
 // 거래소에 묻는(옛 짧은 링크) 이관은 GET 에 만료면 POST 까지 1~2건이다. 한 번에 이만큼만, 사이에 간격을 둔다 —
 // 찜 일괄 확인처럼 사용자 몫의 요청을 남겨 둔다. 조건을 담은 링크(요청 없음)는 세지 않는다.
 const BULK_MIGRATE_GAP_MS = 2000
@@ -731,10 +743,59 @@ const sameHostUrl = (url) => { try { return new URL(url).origin === location.ori
  * 지금 리그로 옮길 지난 리그 북마크. 링크·조건이 모두 없는 것, **다른 거래소(호스트)에서 만든 것**(유형 이름이 그 언어라
  * 여기서 다시 만들면 틀린 검색이 된다 — AGENTS.md 글로벌 지원 절), 이번 화면에서 이미 실패한 것은 뺀다.
  */
-export function pastLeagueBookmarks(bookmarks, lg, failed = bulkFailedIds) {
+export function pastLeagueBookmarks(bookmarks, lg, currentLeague) {
   if (!lg) return []
   return (bookmarks || []).filter((b) => b && b.kind === 'bookmark' && lg.isDead(b.league) && migratable(b)
-    && sameHostUrl(b.url) && !failed.has(b.id))
+    && sameHostUrl(b.url) && !migrateFailOf(b, currentLeague))
+}
+
+// 실패 사유는 셋으로 나눈다.
+//  · 잠깐 막힘(요청 제한·로그인·연결) — 그 자리에서 멈추고 기록하지 않는다. 다음 클릭에 다시 시도.
+//  · 언제 어디서 다시 해도 같음(만료+조건 없음·조건 손상/과대) — 북마크에 남긴다(새로고침 뒤에도 카드가 이유를 든다).
+//  · 그 밖(거래소 5xx·거절·응답 이상·다른 거래소 링크) — 이 화면에서만 기억한다. 북마크에 남기면 새 리그 첫날의 503 같은
+//    일시 오류가 리그 내내 '옮길 수 없음'으로 굳고, 다른 거래소 사유는 그 거래소에서도 남는다(독립 검토 2026-12-10).
+const MIGRATE_STOP_REASONS = ['rate', 'auth', 'network']
+const MIGRATE_KEEP_REASONS = ['expired', 'shape', 'size']
+const sessionMigrateFail = new Map() // 북마크 id → { reason, league } — 이 화면(콘텐츠 스크립트) 동안만
+/**
+ * 이 북마크의 '옮길 수 없음' 사유 — 지금 옮기려는 리그와 같을 때만 유효하다.
+ * 시즌이 또 바뀌면(목표 리그가 달라지면) 지난번 결과는 무시하고 다시 시도한다. 판정할 리그를 모르면 없음.
+ * @returns {string|null} 사유 코드
+ */
+export function migrateFailOf(rec, currentLeague, session = sessionMigrateFail) {
+  if (!rec || !currentLeague) return null
+  for (const f of [rec.migrateFail, session.get(rec.id)]) {
+    if (f && f.league === currentLeague) return f.reason || 'unknown'
+  }
+  return null
+}
+/** 실패를 기록한다 — 오래 갈 사유만 북마크에, 나머지는 이 화면에만. */
+async function recordMigrateFail(id, reason, league) {
+  const why = reason || 'unknown'
+  if (MIGRATE_KEEP_REASONS.includes(why)) { sessionMigrateFail.delete(id); await markMigrateFailed(id, why, league) }
+  else sessionMigrateFail.set(id, { reason: why, league })
+}
+// 카드에 적는 이유와 할 일. 토스트(MIGRATE_FAIL)보다 한 걸음 더 — 무엇을 누르면 되는지까지 적는다.
+// retry: 거래소 쪽 사정일 수 있어 「다시 시도」 버튼을 함께 준다.
+const MIGRATE_FAIL_CARD = {
+  expired: { text: '오래된 검색 링크가 거래소에서 만료됐고, 이 북마크에는 검색 조건이 저장돼 있지 않아 다시 만들 수 없어요. 거래소에서 같은 조건으로 검색한 뒤 ⋯ → 「최근 검색으로 갱신」을 눌러 주세요.' },
+  'other-host': { text: '다른 거래소(카카오·영문)에서 저장한 북마크라 여기서는 옮길 수 없어요. 저장했던 거래소에서 열면 옮길 수 있어요.' },
+  shape: { text: '저장된 검색 조건이 손상돼 다시 만들 수 없어요. 거래소에서 같은 조건으로 검색한 뒤 ⋯ → 「최근 검색으로 갱신」을 눌러 주세요.' },
+  size: { text: '저장된 검색 조건이 너무 커서 다시 만들 수 없어요. 거래소에서 같은 조건으로 검색한 뒤 ⋯ → 「최근 검색으로 갱신」을 눌러 주세요.' },
+  http: { text: '거래소가 저장된 조건을 받아 주지 않았어요. 게임 패치로 바뀐 속성이 들어 있을 수 있어요. 「다시 시도」로도 안 되면 거래소에서 다시 검색해 ⋯ → 「최근 검색으로 갱신」을 눌러 주세요.', retry: true },
+  lookup: { text: '거래소가 이 검색 링크를 확인해 주지 못했어요. 잠시 뒤 「다시 시도」를 눌러 주세요.', retry: true },
+  'bad-id': { text: '거래소 응답이 이상해 옮기지 않았어요. 잠시 뒤 「다시 시도」를 눌러 주세요.', retry: true },
+  'bad-url': { text: '거래소가 돌려준 링크가 거래소 주소가 아니라 옮기지 않았어요. 잠시 뒤 「다시 시도」를 눌러 주세요.', retry: true },
+}
+const MIGRATE_FAIL_CARD_DEFAULT = { text: '이 북마크를 지금 리그로 옮기지 못했어요. 잠시 뒤 「다시 시도」를 눌러 주세요.', retry: true }
+// 일괄 이관이 멈춘 이유 — 띠의 둘째 줄. 무엇 때문에, 무엇을 하면 이어지는지.
+const BULK_STOP_LINE = {
+  rate: '거래소 요청 제한으로 멈췄어요. 잠시 뒤 다시 누르면 남은 것부터 이어서 옮겨요.',
+  auth: '거래소 로그인이 풀려 멈췄어요. 페이지를 새로고침해 로그인한 뒤 다시 누르면 이어서 옮겨요.',
+  network: '거래소에 연결하지 못해 멈췄어요. 잠시 뒤 다시 누르면 이어서 옮겨요.',
+  capped: `거래소 요청 제한을 지키려고 한 번에 ${BULK_MIGRATE_NETWORK_CAP}개까지만 물어봐요. 잠시 뒤 다시 누르면 이어서 옮겨요.`,
+  cancelled: '눌러서 멈췄어요. 다시 누르면 남은 것부터 이어서 옮겨요.',
+  error: '오류로 멈췄어요. 패널을 새로고침한 뒤 다시 눌러 주세요.',
 }
 // '지금 확인할까요?' 권유를 ✕ 로 닫은 시각 + 24시간. 영구 숨김이 아니라 스누즈다(watchRefresh.js 주석).
 let watchNudgeSnoozeUntil = 0
@@ -941,18 +1002,30 @@ export async function renderList(listEl, root, ui = {}) {
     }
     // 새 시즌 — 지난 리그 북마크를 한 번에 지금 리그로(사용자 요청 2026-11-21: "하나하나 눌러서 변경해야 되는 번거로움").
     // 폴더와 무관하게 전부다. 지금 리그를 모르면 띄우지 않는다 — 어디로 옮길지 모르는 버튼이 된다.
-    const past = pastLeagueBookmarks(bookmarks, lg)
+    const past = pastLeagueBookmarks(bookmarks, lg, currentLeague)
+    if (!past.length || (bulk.last && bulk.last.league !== currentLeague)) bulk.last = null // 다 옮겼거나 리그가 바뀌면 지난 결과는 끝
+    const unmovable = currentLeague ? bookmarks.filter((b) => b.kind === 'bookmark' && lg && lg.isDead(b.league) && migrateFailOf(b, currentLeague)).length : 0
     if (bulk.running || (past.length && currentLeague && leagueNudgeDismissed !== currentLeague)) {
       const to = escapeHtml(lg.name(currentLeague || ''))
+      const stop = !bulk.running && bulk.last && bulk.last.stopped
+      const waitSec = Math.max(0, Math.ceil((bulk.blockedUntil - Date.now()) / 1000))
       // 두 번 누르는 확인 — 지금 리그를 잘못 잡으면(리그 없는 주소 → Standard) 전부가 되돌릴 수 없게 옮겨진다(독립 검토).
       // 대상 리그 이름을 버튼에 그대로 쓰고, 한 번 더 눌러야 시작한다. 삭제의 armed 확인과 같은 방식이다.
       const label = bulk.running ? `옮기는 중 ${bulk.i}/${bulk.n} · 누르면 멈춤`
         : bulk.armed ? `${past.length}개를 ${to}(으)로 옮길까요? 한 번 더`
-          : `${to}(으)로 모두 옮기기`
-      bmBody += `<div class="ba-wnudge ba-lnudge">
-        <span class="ba-wnudge-tx" aria-live="polite">${icon('trophy', 12)}지난 리그 북마크 <b>${bulk.running ? bulk.n : past.length}개</b></span>
+          : stop ? (waitSec ? `${waitSec}초 뒤 이어서 옮기기` : `남은 ${past.length}개 이어서 옮기기`)
+            : `${to}(으)로 모두 옮기기`
+      // 멈춘 뒤에는 "지난 리그 북마크 N개"로 돌아가지 않고 결과를 그대로 말한다 — 덜 옮기고 끝난 것이 고장으로 읽히지 않게.
+      const head = stop
+        // 「N개 중」은 쓰지 않는다 — 회차 사이 단건 이관·지난 세션의 실패가 섞이면 합이 맞지 않는다(독립 검토). 세 수는 각각 지금 사실이다.
+        ? `${icon('clock', 12)}<span><b>${bulk.last.moved}개 옮김</b> · ${past.length}개 남음${unmovable ? ` · ${unmovable}개 옮길 수 없음` : ''}</span>`
+        : `${icon('trophy', 12)}<span>지난 리그 북마크 <b>${bulk.running ? bulk.n : past.length}개</b>${unmovable && !bulk.running ? ` · ${unmovable}개는 옮길 수 없음(카드에 이유)` : ''}</span>`
+      const sub = stop ? `<span class="ba-lnudge-sub">${escapeHtml(BULK_STOP_LINE[bulk.last.stopped] || BULK_STOP_LINE.error)}${unmovable ? ' 옮길 수 없는 북마크는 카드에 이유를 적어 뒀어요.' : ''}</span>` : ''
+      bmBody += `<div class="ba-wnudge ba-lnudge${stop ? ' stopped' : ''}">
+        <span class="ba-wnudge-tx" aria-live="polite">${head}</span>
         <button class="ba-wnudge-go ba-lnudge-go${bulk.armed ? ' armed' : ''}" data-tip="지난 리그 북마크를 ${to}(으)로 옮겨요 — 이름·폴더는 그대로예요\n오래된 링크는 거래소에 한 개씩 천천히 물어보고, 한 번에 ${BULK_MIGRATE_NETWORK_CAP}개까지예요">${label}</button>
         ${bulk.running ? '' : `<span class="ba-wnudge-x ba-lnudge-x" data-tip="이번 리그 동안 그만 보기">${icon('x', 12)}</span>`}
+        ${sub}
       </div>`
     }
     for (const g of groups) {
@@ -1190,10 +1263,19 @@ function bindAll(listEl, ui, ctx) {
       if (!target) { toast('지금 리그를 알 수 없어요. 거래소에서 검색을 한 번 실행하면 바로 잡힙니다.'); return }
       toast(`${lg.name(target)}(으)로 다시 검색 중…`)
       const res = await ui.migrateSearch(rec, target)
-      if (!res || !res.ok) { toast(MIGRATE_FAIL[res && res.reason] || '저장된 조건으로 다시 검색하지 못했어요.'); return }
+      if (!res || !res.ok) {
+        toast(MIGRATE_FAIL[res && res.reason] || '저장된 조건으로 다시 검색하지 못했어요.')
+        // 카드가 이유를 들고 있게 남긴다(잠깐 막힌 실패는 남기지 않는다 — recordMigrateFail 주석)
+        if (lg.isDead(rec.league) && !MIGRATE_STOP_REASONS.includes(res && res.reason)) {
+          await recordMigrateFail(id, res && res.reason, target)
+          changed()
+        }
+        return
+      }
       // 저장하기 '전에' 검증한다 — 검증을 이동 시점에만 두면 이상한 URL이 북마크에 먼저 기록된다
       if (!isAllowedTradeUrl(res.url)) { toast('허용되지 않은 링크가 돌아와 취소했어요.'); return }
       await migrateBookmarkLeague(id, res.url, target) // 링크·리그만 교체 — 이름·폴더·메모는 그대로
+      sessionMigrateFail.delete(id)
       if (opts && opts.live) openLive(res.url, toast)
       else openTradeUrl(res.url, toast)
     } finally { migrating = false }
@@ -1212,6 +1294,8 @@ function bindAll(listEl, ui, ctx) {
       e.stopPropagation()
       leagueNudgeDismissed = targetLeague || ''
       bulk.armed = false
+      bulk.last = null // 띠를 닫으면 '띠를 다시 누르면 이어서'라는 「· 남음」 안내도 끝난다
+      changed()
       try { chrome.storage.local.set({ uiLeagueNudgeDismissed: leagueNudgeDismissed }) } catch (_) {}
       lnudge.remove()
     })
@@ -1222,7 +1306,10 @@ function bindAll(listEl, ui, ctx) {
       if (migrating) { toast('다른 북마크를 옮기는 중이에요. 끝난 뒤 다시 눌러 주세요.'); return }
       if (!ui.migrateSearch) { toast('이 화면에서는 다시 검색을 쓸 수 없어요.'); return }
       if (!targetLeague) { toast('지금 리그를 알 수 없어요. 거래소에서 검색을 한 번 실행하면 바로 잡힙니다.'); return }
-      if (!bulk.armed) { // 첫 클릭은 확인을 묻는다 — 4초 안에 한 번 더
+      // 멈춘 것을 이어서 옮길 때는 다시 묻지 않는다 — 같은 리그로 옮기기를 이미 두 번 눌러 확인했다.
+      // 오류로 멈췄으면 무엇이 잘못됐는지 모르니 다시 묻는다.
+      const resuming = !!(bulk.last && bulk.last.league === targetLeague && bulk.last.stopped !== 'error')
+      if (!bulk.armed && !resuming) { // 첫 클릭은 확인을 묻는다 — 4초 안에 한 번 더
         bulk.armed = true; changed()
         setTimeout(() => { if (bulk.armed && !bulk.running) { bulk.armed = false; changed() } }, 4000)
         return
@@ -1230,16 +1317,31 @@ function bindAll(listEl, ui, ctx) {
       bulk.armed = false
       runBulkMigration(targetLeague)
     })
+    // 요청 제한으로 멈췄으면 버튼이 남은 초를 센다 — 숫자가 그대로면 멈춘 화면으로 보인다. 다 세면 다시 그린다.
+    const goBtn = lnudge.querySelector('.ba-lnudge-go')
+    if (goBtn && !bulk.running && bulk.last && Date.now() < bulk.blockedUntil) {
+      const tick = setInterval(() => {
+        if (!goBtn.isConnected) { clearInterval(tick); return }
+        const s = Math.ceil((bulk.blockedUntil - Date.now()) / 1000)
+        if (s > 0) { goBtn.textContent = `${s}초 뒤 이어서 옮기기`; return }
+        clearInterval(tick); changed()
+      }, 1000)
+    }
   }
+  // 옮길 수 없는 카드의 「<지난 리그> 링크 그대로 열기」 — 이관 제안 없이 저장된 링크를 그대로 연다
+  listEl.querySelectorAll('.ba-migfail-open').forEach((b) =>
+    b.addEventListener('click', (e) => { e.stopPropagation(); openTradeUrl(decodeURIComponent(b.dataset.url), toast, e) }))
   // 한 개씩 순서대로 — 단건과 같은 흐름(ui.migrateSearch → migrateBookmarkLeague). 조건을 담은 같은 호스트 링크는 요청이
   // 없고, 옛 짧은 링크만 거래소에 묻는다(그 사이에만 간격·상한). 요청 제한·로그인·연결 문제면 멈춘다 — 이어 보내 봐야 같은
   // 이유로 실패하고 거래소 검색까지 막힌다. 새 탭은 열지 않는다(수십 개가 열린다). 진행은 bulk 에 두고 띠가 다시 그린다.
   async function runBulkMigration(target) {
-    bulk.running = true; bulk.cancel = false; bulk.i = 0; bulk.n = 0
+    // 이어서 옮기는 것이면 앞 회차에 옮긴 수를 이어 센다 — 띠의 "N개 중 M개 옮김"이 처음 누른 시점 기준으로 남게
+    const prev = bulk.last && bulk.last.league === target ? bulk.last : null
+    bulk.running = true; bulk.cancel = false; bulk.i = 0; bulk.n = 0; bulk.last = null
     let moved = 0; let failed = 0; let networked = 0; let stopped = null; let capped = false
     const paint = () => { const b = listEl.querySelector('.ba-lnudge-go'); if (b) b.textContent = `옮기는 중 ${bulk.i}/${bulk.n} · 누르면 멈춤` }
     try {
-      const list = pastLeagueBookmarks(await listByKind('bookmark', ui.game), lg)
+      const list = pastLeagueBookmarks(await listByKind('bookmark', ui.game), lg, target)
       bulk.n = list.length
       changed()
       for (const rec of list) {
@@ -1256,19 +1358,22 @@ function bindAll(listEl, ui, ctx) {
         const res = await ui.migrateSearch(rec, target)
         const ok = !!(res && res.ok && isAllowedTradeUrl(res.url) && await migrateBookmarkLeague(rec.id, res.url, target))
         if (ok) { moved++; continue }
+        if (res && MIGRATE_STOP_REASONS.includes(res.reason)) { stopped = res.reason; break } // 이 북마크는 남음 — 다음에 다시
         failed++
-        if (res && ['rate', 'auth', 'network'].includes(res.reason)) { stopped = res.reason; break }
-        bulkFailedIds.add(rec.id) // 만료·다른 호스트·거절 — 다시 눌러도 같다
+        // 카드가 이유를 보여 주고 띠 대상에서 빠진다 — 오래 갈 사유만 북마크에, 나머지는 이 화면에만(recordMigrateFail)
+        await recordMigrateFail(rec.id, res && res.reason, target)
       }
       const name = lg.name(target)
       if (stopped === 'rate') bulk.blockedUntil = Date.now() + BULK_MIGRATE_BLOCK_MS
+      // 마지막 북마크를 처리하는 중에 멈춤을 눌렀으면 남은 것이 없다 — '중단'으로 보지 않는다
+      const why = stopped || (bulk.cancel && bulk.i < bulk.n ? 'cancelled' : capped ? 'capped' : null)
+      if (why) bulk.last = { league: target, stopped: why, moved: moved + (prev ? prev.moved : 0) }
       if (!bulk.n) toast('옮길 지난 리그 북마크가 없어요.')
-      else if (stopped) toast(`${moved}개를 ${name}(으)로 옮기고 멈췄어요. ${MIGRATE_FAIL[stopped]}`)
-      else if (bulk.cancel) toast(`${moved}개를 ${name}(으)로 옮기고 멈췄어요. 다시 누르면 나머지를 이어서 옮겨요.`)
-      else if (capped) toast(`${moved}개를 ${name}(으)로 옮겼어요. 거래소 요청 제한 때문에 한 번에 ${BULK_MIGRATE_NETWORK_CAP}개씩 물어봐요 — 잠시 뒤 다시 누르면 이어서 옮겨요.`)
-      else if (failed) toast(`${moved}개를 ${name}(으)로 옮겼어요. ${failed}개는 옮기지 못했어요 — 그 카드의 ⋯ → 「내 리그로 다시 검색」에서 이유를 볼 수 있어요.`)
+      else if (why) toast(`${moved}개를 ${name}(으)로 옮기고 멈췄어요. ${BULK_STOP_LINE[why]}`)
+      else if (failed) toast(`${moved}개를 ${name}(으)로 옮겼어요. ${failed}개는 옮길 수 없어요 — 그 카드에 이유와 할 일을 적어 뒀어요.`)
       else toast(`${moved}개를 모두 ${name}(으)로 옮겼어요.`)
     } catch (err) {
+      bulk.last = { league: target, stopped: 'error', moved: moved + (prev ? prev.moved : 0) }
       toast(`${moved}개를 옮긴 뒤 오류로 멈췄어요. 패널을 새로고침한 뒤 다시 눌러 주세요.`)
       console.warn('[BA] 일괄 이관 오류', err)
     } finally { bulk.running = false; bulk.cancel = false; changed() }

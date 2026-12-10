@@ -249,8 +249,26 @@ export async function overwriteBookmark(id, source) {
   if (source.icon !== undefined) r.icon = source.icon
   r.snapshot = source.snapshot
   r.dedupeKey = source.dedupeKey
+  delete r.migrateFail // 새 검색으로 바꿨으니 '옮길 수 없음' 사유도 더는 맞지 않는다
   r.updatedAt = Date.now()
   await writeAll(all)
+}
+
+/**
+ * 리그 이관 실패 사유를 북마크에 남긴다 — 어느 거래소·어느 때 다시 눌러도 같은 실패(만료+조건 없음·조건 손상)만.
+ * 거래소 5xx·거절·다른 거래소 링크는 화면이 그 세션에만 기억한다(renderList) — 남기면 일시 오류가 리그 내내 '옮길 수 없음'이 된다(독립 검토).
+ * 토스트는 사라지고 카드에는 리그 칩만 남아 "옮기기가 안 된다"로 읽혔다(2026-12-10). 카드가 이유를 들고 있게 한다.
+ * league = 옮기려던 리그. 시즌이 또 바뀌면 화면이 이 기록을 무시하고 다시 시도한다(renderList migrateFailOf).
+ * 요청 제한·로그인·연결처럼 잠깐 막힌 실패는 남기지 않는다 — 다음 클릭에 그대로 다시 시도해야 한다.
+ * @returns {Promise<boolean>} 대상 북마크를 찾아 기록했으면 true
+ */
+export async function markMigrateFailed(id, reason, league) {
+  const all = await readAll()
+  const r = all.find((x) => x.id === id && x.kind === 'bookmark')
+  if (!r) return false
+  r.migrateFail = { reason: String(reason || 'unknown'), league, at: Date.now() }
+  await writeAll(all)
+  return true
 }
 
 /** DnD: 북마크의 폴더/순서 갱신 */
@@ -309,7 +327,7 @@ export async function markUsedByUrl(url, snapshot, icon, fields) {
         r.otherFilters = fields.otherFilters
         r.priceFilter = fields.priceFilter
         if (fields.dedupeKey) r.dedupeKey = fields.dedupeKey
-        if (fields.query) r.query = fields.query // 리그 이관용 raw 조건 — 구 북마크 업그레이드
+        if (fields.query) { r.query = fields.query; delete r.migrateFail } // 리그 이관용 raw 조건 — 구 북마크 업그레이드. 조건이 생겼으니 '조건 없음' 사유도 끝
       }
       changed = true
     }
@@ -328,7 +346,7 @@ export async function backfillQuery(dedupeKey, game, query) {
   const all = await readAll()
   let filled = 0
   for (const r of all) {
-    if (r.kind === 'bookmark' && r.dedupeKey === dedupeKey && (!game || r.game === game) && !r.query) { r.query = query; filled++ }
+    if (r.kind === 'bookmark' && r.dedupeKey === dedupeKey && (!game || r.game === game) && !r.query) { r.query = query; delete r.migrateFail; filled++ }
   }
   if (filled) await writeAll(all)
   return filled
@@ -347,6 +365,7 @@ export async function migrateBookmarkLeague(id, url, league) {
   const now = Date.now()
   r.url = url
   r.league = league
+  delete r.migrateFail // 옮겼으니 '옮길 수 없음' 표시도 끝난다
   // 키의 리그 칸도 함께 옮긴다 — 안 그러면 이관한 북마크가 옛 리그 이름을 단 키로 남아,
   // 지금 리그에서 같은 조건을 저장할 때 '이미 저장된 검색'으로 잡히지 않는다.
   r.dedupeKey = withLeagueKey(r.dedupeKey, r.game, league)
@@ -769,7 +788,8 @@ export async function importBookmarksJSON(game, data, opts = {}) {
     if (b.dedupeKey && (await findBookmark(b.dedupeKey, game))) { skipped++; continue }
     const folderId = b.folderId != null ? (idMap[b.folderId] ?? null) : null
     // 기존 메타(id·kind·order·시간)는 버리고 addBookmark가 새로 발급하도록 한다
-    const { id, kind, order, createdAt, updatedAt, lastUsedAt, ...rest } = b
+    // migrateFail 은 그 PC·그 거래소에서 시도한 결과라 옮겨 오지 않는다 — 여기서는 다시 시도해 볼 일이다
+    const { id, kind, order, createdAt, updatedAt, lastUsedAt, migrateFail, ...rest } = b
     if (rest.icon && !isAllowedIconUrl(rest.icon)) delete rest.icon // 허용 CDN 외 이미지는 제거(북마크 자체는 유지)
     if (rest.query) { // 남이 만든 raw 검색 조건 — 거래소 API로 그대로 보내므로 형태·크기를 검증(불합격이면 조건만 버림)
       const s = sanitizeQuery(rest.query)
