@@ -1,4 +1,5 @@
 import css from './panel.css?inline'
+import { shortcutKeys, shortcutAdvice, shortcutSettingsLabel, SHORTCUT_LIMIT, SHORTCUT_ASSIGNED_LIMIT } from '../../lib/commandKeys.js'
 import { renderList, highlightBookmark, clearHighlight, resolveSaveConflict, overwriteSource, analystUrl, researcherUrl, leagueInfo, resolveCurrentLeague, getOpenInNewTab, setOpenInNewTab, getSecOrder, setSecOrder } from './renderList.js'
 import { SECTION_LABEL, moveSection } from '../../lib/secOrder.js'
 import { icon } from '../../lib/icons.js'
@@ -80,12 +81,15 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
           <img class="ba-brand-logo" src="${logoUrl}" alt="" />
           <span class="ba-brand-tx"><b>POE 북마크 아틀라스</b></span>
           <span class="ba-kbd-wrap">
-            <span class="ba-kbd-chip">${icon('keyboard', 15)}</span>
+            <button type="button" class="ba-kbd-chip" aria-label="단축키 안내" aria-expanded="false">${icon('keyboard', 15)}</button>
             <div class="ba-kbd-pop">
               <div class="ba-kbd-pop-group">패널 단축키</div>
-              <div class="ba-kbd-pop-row"><span>패널 열기 / 접기</span><span class="ba-kbd-keys" data-cmd="toggle-panel"><kbd>Alt</kbd><kbd>B</kbd></span></div>
-              <div class="ba-kbd-pop-row"><span>현재 검색 저장</span><span class="ba-kbd-keys" data-cmd="save-search"><kbd>Alt</kbd><kbd>S</kbd></span></div>
-              <div class="ba-kbd-pop-sub" id="ba-kbd-unset" hidden>지정 안 된 단축키는 <b>확장 프로그램 아이콘 → 패널 단축키 변경하기</b>에서 정해요</div>
+              <div class="ba-kbd-pop-row"><span>패널 열기 / 접기</span><span class="ba-kbd-keys" data-cmd="toggle-panel"><span class="ba-kbd-state">확인 중</span></span></div>
+              <div class="ba-kbd-pop-row"><span>현재 검색 저장</span><span class="ba-kbd-keys" data-cmd="save-search"><span class="ba-kbd-state">확인 중</span></span></div>
+              <div class="ba-kbd-warning" id="ba-kbd-unset" role="status" hidden></div>
+              <button type="button" id="ba-kbd-edit" class="ba-kbd-edit">${icon('pencil', 13)}<span>패널 단축키 변경하기</span>${icon('external', 12)}</button>
+              <div class="ba-kbd-pop-sub" id="ba-kbd-settings-label">브라우저 확장 단축키 설정</div>
+              <div class="ba-kbd-pop-sub" id="ba-kbd-limit">${SHORTCUT_ASSIGNED_LIMIT}</div>
               <div class="ba-kbd-pop-row"><span>북마크·히스토리 검색</span><span class="ba-kbd-keys"><kbd>Alt</kbd><kbd>K</kbd></span></div>
               <div class="ba-kbd-pop-row"><span>설정</span><span class="ba-kbd-keys"><kbd>Alt</kbd><kbd>O</kbd></span></div>
               <div class="ba-kbd-pop-group">검색 단축키</div>
@@ -156,7 +160,7 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     <div class="ba-upnote" id="ba-upnote" hidden></div>
     <div class="ba-handle" id="ba-handle">
       <div class="ba-handle-grip" id="ba-handle-grip" data-tip="드래그하면 핸들 위치를 위아래로 옮겨요">${icon('grip', 14)}</div>
-      <div class="ba-handle-toggle" id="ba-handle-toggle" data-tip="클릭하면 패널을 접고 펼쳐요 (Alt+B)"><span class="ba-handle-glint"></span><span class="ba-handle-body"><span class="ba-handle-label">북마크</span><span class="ba-handle-badge" id="ba-handle-badge" hidden></span></span></div>
+      <div class="ba-handle-toggle" id="ba-handle-toggle" data-tip="클릭하면 패널을 접고 펼쳐요"><span class="ba-handle-glint"></span><span class="ba-handle-body"><span class="ba-handle-label">북마크</span><span class="ba-handle-badge" id="ba-handle-badge" hidden></span></span></div>
     </div>
     <div class="ba-tip" id="ba-tip" hidden></div>
     <!-- 폭 드래그 배지 — 끄는 동안에만. 패널 밖(형제)에 두는 이유는 토스트와 같다:
@@ -1572,8 +1576,8 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     { sel: '#ba-folder-pick', open: 'settings', since: '0.13.0', title: '설정 — 내 방식대로',
       body: '⚙ 안에 여덟 가지가 있어요 — <b>패널 위치</b>(좌/우), <b>검색 열기</b>(현재 탭 / 새 탭), <b>패널 폭</b>(기본~최대), <b>보기</b>(기본 / 간략), <b>상단 영역</b>(표시 / 간결), <b>섹션 순서</b>, <b>필터 퍼지 검색</b>, <b>속성 목록 강조</b>(켬 / 끔). 아래 <b>하나씩 볼게요</b>를 누르면 여덟 가지를 차례로 짚어드려요 (Alt+O).',
       branch: { label: '하나씩 볼게요', steps: SETTINGS_TOUR } },
-    { sel: '#ba-handle', title: '언제든 접기', body: '우측 핸들을 클릭하면 패널을 접고 펼칠 수 있어요 (Alt+B).' },
-    { sel: '.ba-kbd-chip', title: '단축키 모음 & 변경', body: '⌨ 칩에 마우스를 올리면 모든 단축키가 정리돼 떠요 — Alt+A 능력치 필터 추가(반복 시 그룹 전환)가 특히 편해요. 패널 단축키(기본 Alt+B·S)는 chrome://extensions/shortcuts 에서 직접 바꿀 수 있어요 — 다른 확장과 겹쳐 비어 있으면 칩에 「지정 안 됨」이 떠요. 준비 끝!' },
+    { sel: '#ba-handle', title: '언제든 접기', body: '우측 핸들을 클릭하면 패널을 접고 펼칠 수 있어요.' },
+    { sel: '.ba-kbd-chip', title: '단축키 모음 & 변경', body: '⌨ 칩에 마우스를 올리거나 선택하면 실제 단축키가 보여요. 패널의 새 Windows 기본값은 Alt+N(맥은 기존 유지)이에요. 이전 기본값과 같은 Alt+B를 직접 지정했어도 브라우저가 Alt+N으로 바꿀 수 있으니, 원하는 키는 「변경하기」에서 다시 선택하세요. 지정되지 않은 키도 안내해요.' },
   ]
   // ── '새로워진 기능' 안내 ────────────────────────────────────────────
   // 투어를 이미 본 사용자(tourDone)는 스텝을 아무리 고쳐도 **영영 다시 보지 않는다.**
@@ -1860,7 +1864,19 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
       pop.style.left = Math.round(leftVp - rr.left) + 'px'
       pop.style.top = Math.round(cr.bottom - rr.top + 9) + 'px'
     }
-    wrap.addEventListener('mouseenter', positionPop)
+    const open = () => { positionPop(); chip.setAttribute('aria-expanded', 'true') }
+    const close = () => { if (!wrap.matches(':hover') && !wrap.matches(':focus-within')) chip.setAttribute('aria-expanded', 'false') }
+    wrap.addEventListener('mouseenter', open)
+    wrap.addEventListener('focusin', open)
+    wrap.addEventListener('mouseleave', close)
+    wrap.addEventListener('focusout', () => queueMicrotask(close))
+    $('ba-kbd-edit').onclick = async () => {
+      try {
+        const result = await chrome.runtime.sendMessage({ type: 'ba-open-shortcuts' })
+        if (result?.ok) return
+      } catch (_) {}
+      toast('단축키 설정을 열지 못했어요. 브라우저 확장 관리에서 직접 변경해 주세요.')
+    }
   })()
 
   document.addEventListener('ba:records-changed', () => { refresh(); updateHandleBadge() })
@@ -1941,26 +1957,35 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
   /**
    * 단축키 팝오버의 패널 단축키를 크롬에 지금 배정된 값으로 바꾼다. 빈 값 = 배정 안 됨 — 그대로 Alt+S 라고 써 두면
    * 눌러도 안 되는 키를 가르치게 된다(다른 확장과 겹치면 크롬이 기본 키를 비워 둔다).
-   * @param {Record<string,string[]>} keys 명령 이름 → 키 조각(['Alt','S']), 빈 배열이면 지정 안 됨
+   * @param {Record<string,string|null>} keys 명령 이름 → 실제 배정 문자열. 빈 문자열은 지정 안 됨, null은 확인 실패.
    */
-  const setCommandKeys = (keys) => {
-    let unset = false
+  const setCommandKeys = (keys, browser, occupied) => {
     for (const el of root.querySelectorAll('.ba-kbd-keys[data-cmd]')) {
-      const parts = keys?.[el.dataset.cmd]
-      if (!Array.isArray(parts)) continue
+      const raw = keys?.[el.dataset.cmd]
+      const parts = shortcutKeys(raw)
       el.replaceChildren()
       if (!parts.length) {
-        unset = true
-        const s = document.createElement('span'); s.className = 'ba-kbd-unset'; s.textContent = '지정 안 됨'
+        const s = document.createElement('span'); s.className = typeof raw === 'string' ? 'ba-kbd-unset' : 'ba-kbd-state'; s.textContent = typeof raw === 'string' ? '지정 안 됨' : '확인 실패'
         el.appendChild(s)
         continue
       }
       for (const p of parts) { const k = document.createElement('kbd'); k.textContent = p; el.appendChild(k) }
     }
-    const hint = $('ba-kbd-unset'); if (hint) hint.hidden = !unset
+    const advice = shortcutAdvice(keys, browser, occupied)
+    const hint = $('ba-kbd-unset'); hint.hidden = !advice.length
+    $('ba-kbd-limit').hidden = advice.length > 0
+    const chip = root.querySelector('.ba-kbd-chip'); chip.classList.toggle('has-warning', advice.length > 0)
+    chip.setAttribute('aria-label', advice.length ? '단축키 안내 · 지정되지 않은 단축키가 있어요' : '단축키 안내')
+    if (advice.length) {
+      const title = document.createElement('b'); title.textContent = '단축키가 지정되지 않았어요'
+      const details = document.createElement('p'); details.textContent = advice.map(a => a.label + ': ' + (a.candidate ? a.candidate + ' 시도' + (a.alternatives.length ? ' (대안: ' + a.alternatives.join(', ') + ')' : '') : '다른 키 직접 지정 (미검증)') + (a.retry ? ' · 기본 ' + a.retry + ' 재시도 가능' : '')).join(' / ')
+      const limit = document.createElement('small'); limit.textContent = SHORTCUT_LIMIT
+      hint.replaceChildren(title, details, limit)
+    }
+    $('ba-kbd-settings-label').textContent = shortcutSettingsLabel(browser)
     const handle = $('ba-handle-toggle')
-    const toggleKeys = keys?.['toggle-panel']
-    if (handle && Array.isArray(toggleKeys)) handle.dataset.tip = '클릭하면 패널을 접고 펼쳐요' + (toggleKeys.length ? ` (${toggleKeys.join('+')})` : '')
+    const toggleKeys = shortcutKeys(keys?.['toggle-panel'])
+    if (handle) handle.dataset.tip = '클릭하면 패널을 접고 펼쳐요' + (toggleKeys.length ? ` (${toggleKeys.join('+')})` : '')
   }
 
   return {

@@ -30,7 +30,6 @@ import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowT
 import { affixListFor, basesFor } from '../lib/affixList.js'
 import { uniqueCorruptionLines, uniqueMiscFilters } from '../lib/uniqueList.js'
 import { rarityOfItem, rarityOfQuery } from '../lib/searchRarity.js'
-import { shortcutKeys } from '../lib/commandKeys.js'
 import { mutationWords } from '../lib/mutationWords.js'
 
 const LOG = (...a) => console.log('[BA]', ...a)
@@ -2075,14 +2074,17 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 // 단축키 팝오버에 크롬이 지금 배정한 패널 단축키를 보여 준다 — 비었으면 「지정 안 됨」(lib/commandKeys.js 주석).
 // 배정은 chrome://extensions/shortcuts 에서 언제든 바뀌므로 창에 포커스가 돌아올 때마다 다시 묻는다.
+let commandRefresh = 0
 async function refreshCommandKeys() {
-  try {
-    const r = await chrome.runtime.sendMessage({ type: 'ba-shortcuts' })
-    if (r?.ok) panel.setCommandKeys({ 'toggle-panel': shortcutKeys(r.keys['toggle-panel']), 'save-search': shortcutKeys(r.keys['save-search']) })
-  } catch (_) { /* 확장이 새로고침돼 연결이 끊겼다 — 지난 표시로 둔다 */ }
+  const request = ++commandRefresh
+  let result
+  try { result = await chrome.runtime.sendMessage({ type: 'ba-shortcuts' }) } catch (_) {}
+  if (request !== commandRefresh) return
+  panel.setCommandKeys(result?.ok ? result.keys : null, result?.browser, result?.occupied)
 }
 refreshCommandKeys()
-window.addEventListener('focus', () => { refreshCommandKeys() })
+window.addEventListener('focus', refreshCommandKeys)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshCommandKeys() })
 
 // [테스트 시드] localStorage.__baSeedStale='1' 후 새로고침 → 히스토리 2개로 오래된(stale) 북마크 생성(1회).
 // 1개는 14일↑ 미사용(갱신 필요), 1개는 리그 불일치(이전 리그)까지. 검증용 — 필요 없으면 제거.

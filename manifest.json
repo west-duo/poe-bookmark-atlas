@@ -33,7 +33,8 @@
   "commands": {
     "toggle-panel": {
       "suggested_key": {
-        "default": "Alt+B"
+        "default": "Alt+N",
+        "mac": "Alt+B"
       },
       "description": "패널 열기 / 접기"
     },

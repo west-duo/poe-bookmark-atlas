@@ -3,7 +3,7 @@
 > 웹스토어 등록 정보의 **단일 정본**. 개발자 대시보드에 붙여 넣을 문구·권한 사유·개인정보
 > 공시를 여기서 관리한다. 확장을 건드려 스토어 표기에 영향이 가면 이 파일을 함께 갱신한다.
 >
-> **Last Updated**: 2026-12-06 · **작업 기준 버전**: 1.0.0 · **상태**: 12월 12일 정식 출시 준비
+> **Last Updated**: 2026-12-11 · **작업 기준 버전**: 1.0.0 · **상태**: 12월 12일 정식 출시 준비
 > **Store**: https://chromewebstore.google.com/detail/kjdnpniemjhflpbgfhcjgdenngdpikeh
 
 ## Store Listing
@@ -26,7 +26,7 @@
 > • **POE2 고유 아이템 검색** — 원하는 고유를 고르고, 해당 베이스의 타락 속성과 고정 속성을 함께 검색 조건에 넣을 수 있습니다.
 > • **가격 스냅샷** — 저장한 시점의 시세를 divine·exalt 단위로 함께 기록해, 나중에 열었을 때
 >   가격이 어떻게 변했는지 바로 보입니다.
-> • **단축키** — Alt+B 로 패널을 열고 접습니다. Alt+S 로 현재 검색을 저장합니다.
+> • **단축키** — 패널 열기/접기와 현재 검색 저장을 키보드로 실행합니다. 다음 배포 기준 기본값은 Alt+N(Windows), Alt+B(macOS), 저장 Alt+S이며 실제 배정 확인·직접 변경을 지원합니다.
 > • **가이드 투어** — 처음 실행하면 사용법을 순서대로 안내합니다.
 >
 > POE1(`/trade`)과 POE2(`/trade2`) 한국 거래소를 모두 지원합니다.
@@ -55,7 +55,7 @@
 | Permission | Type | Justification |
 |---|---|---|
 | `storage` | permissions | 북마크·검색 히스토리·UI 설정을 **브라우저 로컬에만** 저장한다. 외부 전송 없음. |
-| `tabs` | permissions | 단축키(Alt+B / Alt+S)를 눌렀을 때 활성 탭이 거래소 페이지인지 확인해 올바른 탭에만 명령을 보낸다. `tab.url` 판별에 필요하며 이 권한 없이는 `undefined` 가 되어 동작하지 않는다. |
+| `tabs` | permissions | 패널 열기 또는 현재 검색 저장 단축키를 눌렀을 때 활성 탭이 거래소 페이지인지 확인해 올바른 탭에만 명령을 보낸다. `tab.url` 판별에 필요하며 이 권한 없이는 `undefined` 가 되어 동작하지 않는다. |
 | `https://poe.kakaogames.com/*` | host_permissions | 한국 거래소(POE1 `/trade`, POE2 `/trade2`)에서 검색 조건을 읽어 북마크로 저장하고, 우측 패널 UI를 표시한다. |
 | `https://www.pathofexile.com/*` | host_permissions | 글로벌 거래소(`/trade`, `/trade2`)에서 동일 기능을 제공한다. |
 | `https://seominugi.com/*` | host_permissions | 가격 스냅샷을 divine·exalt 로 환산하기 위한 환율 조회. **검색 내용이나 사용자 식별 정보는 전송하지 않는다.** |
@@ -94,6 +94,8 @@
 공개 · 전 지역 · 무료
 
 ## Version History
+
+> 미배포 개발 변경: 기본 패널 단축키를 Alt+N(macOS 기존 유지)으로 조정하고 미할당 안내 및 브라우저별 설정 이동 추가. 이 변경은 기존 1.0.0 스토어 게시 내용을 수정한 것이 아니며 다음 릴리즈에서 반영한다. 기존 기본값과 같은 Alt+B를 직접 지정했어도 Chrome/Edge에서 새 기본 Alt+N으로 바뀔 수 있음과 직접 재지정 방법을 릴리즈 노트에 포함한다.
 
 | Version | Date | 요약 |
 |---|---|---|

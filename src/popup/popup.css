@@ -84,3 +84,16 @@ body {
 .pop-soc img { object-fit: contain; display: block; }
 
 :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; border-radius: 8px; }
+
+.pop-sc-state.is-unassigned { color: #f0b46a; font-weight: 700; }
+.pop-shortcut-warning { margin: 9px 0 13px; padding: 10px 11px; border: 1px solid rgba(240,180,106,.35); border-radius: 8px; background: rgba(240,180,106,.07); color: #f0d5b2; font-size: 11px; line-height: 1.45; }
+.pop-shortcut-warning[hidden] { display: none; }
+.pop-shortcut-warning b { color: #f0b46a; }
+.pop-shortcut-warning p { margin: 5px 0; }
+.pop-shortcut-warning small { color: #bdb6d8; font-size: 10px; }
+
+.pop-sc-edit + .pop-sc-label { margin-top: 14px; }
+
+.pop-shortcut-limit { margin: 7px 1px 12px; color: #a8a0c4; font-size: 10px; line-height: 1.4; }
+.pop-shortcut-limit[hidden] { display: none; }
+.pop-shortcut-limit[hidden] + .pop-sc-label { margin-top: 14px; }

@@ -7,6 +7,12 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## 패널 단축키 기본값 변경 및 충돌 복구 (2026-12-11, 미배포)
+
+- Windows/기본 패널 열기 Alt+B→Alt+N, macOS Alt+B 및 저장 Alt+S 유지. 명령 ID·권한·저장 데이터·manifest 버전 unchanged. 실제 배정/미할당/조회 실패를 구분하고, 팝업/패널에서 브라우저 설정을 직접 열어 사용자가 변경하도록 한다. 자동 재배정 없음. Windows 실측 N 재시도, M/V 대안(FF V 제외), 자기 다른 명령과 중복 제외, 모든 충돌 감지/실제 발동 보장 불가 안내.
+- Chrome/Edge/Whale 새 테스트 프로필 실제 앱에서 N/S → 사용자 해제 → 경고 → 사용자 M 설정 → 팝업·패널 갱신과 S 유지 통과. 동일 ID manifest version 변경 로컬 11개 케이스: 기존 기본 B→N, Whale 기본 충돌 미배정→N, 기존 기본과 다른 M/의도 해제는 유지. **Chrome/Edge 기존 기본과 같은 B를 사용자가 직접 다시 지정한 경우에도 N으로 이동**(브라우저 자체 동작). 이를 구분할 API 없음, 직접 재선택 안내. 스토어 자동 업데이트 및 OS 물리 입력 미검증. 재설치 권하지 않음.
+- 78 파일 1,177 테스트와 빌드/MIT 고지 확인 성공. 공식 출처·실측 표·다음 릴리즈 사용자 안내 초안은 [검증 보고서](reviews/2026-12-11-단축키-충돌-복구.md). 실제 다음 릴리즈에 기본값 변경 및 B 재지정 예외 안내를 반드시 포함. 기존 공개 1.0.0 노트는 수정하지 않았다. Firefox 설정 API 경계 준비만, 전체 포팅·macOS/Linux 실측 미검증. 스토어 배포 없음.
+
 ## 브라우저 호환성 확장 검토 (2026-12-11)
 
 - [지원표 및 포팅 계획](reviews/2026-12-11-브라우저-호환성-확장-검토.md) 검증 기준 85fa080. Chrome·Edge·Whale 실제 테스트 프로필 mock 기록/저장/재열기 성공, Firefox 원본 SW 방식 설치 불가(시험용 background.scripts 패키지만 임시 설치 성공). Brave/Opera/Vivaldi 문서 확인만, Safari 별도 macOS 패키징. 공통 Chromium 유지, Firefox 별도 빌드/실기/서명 검증 후 지원. 1,170 테스트 및 빌드 통과. 스토어 미배포.

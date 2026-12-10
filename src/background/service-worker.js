@@ -5,6 +5,7 @@
 // 영문 거래소(pathofexile)가 다시 권한 없이는 동작하지 않게 된다(2026-08-16).
 import { isAllowedTradeUrl } from '../lib/tradeSearch.js'
 import { EN_ORIGIN, enFetchPath, isSafeListingId } from '../lib/enListing.js'
+import { commandShortcuts, openCommandSettings } from '../lib/commandShortcutApi.js'
 
 const RATES_BASE = 'https://seominugi.com' // 환율 API 베이스 (2026-06-20 라이브 확인됨)
 
@@ -80,7 +81,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   ;(async () => {
     try {
       if (msg && msg.type === 'fetchRates') sendResponse({ ok: true, data: await fetchRates(msg.game, msg.league) })
-      else if (msg && msg.type === 'ba-shortcuts') sendResponse({ ok: true, keys: await commandShortcuts() })
+      else if (msg && msg.type === 'ba-shortcuts') sendResponse({ ok: true, ...await commandShortcuts() })
+      else if (msg && msg.type === 'ba-open-shortcuts') sendResponse(await openCommandSettings())
       else if (msg && msg.type === 'ba-convert') sendResponse(await handleConvert(msg))
       else if (msg && msg.type === 'ba-open-tab') sendResponse(await handleOpenTab(msg))
       else if (msg && msg.type === 'ba-fetch-en') sendResponse(await handleFetchEn(msg))
@@ -98,11 +100,6 @@ const isTrade = (url) => /(poe\.kakaogames\.com|www\.pathofexile\.com)\/trade2?\
 
 // 지금 크롬에 배정된 패널 단축키 — 콘텐츠 스크립트가 단축키 팝오버에 보여 준다(lib/commandKeys.js).
 // 빈 문자열 = 배정 안 됨(다른 확장과 겹쳐 크롬이 비워 뒀거나 사용자가 지웠다). 콘텐츠 스크립트에는 chrome.commands 가 없다.
-async function commandShortcuts() {
-  const out = { 'toggle-panel': '', 'save-search': '' }
-  for (const c of await chrome.commands.getAll()) if (Object.hasOwn(out, c.name)) out[c.name] = c.shortcut || ''
-  return out
-}
 
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== 'toggle-panel' && command !== 'save-search') return

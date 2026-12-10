@@ -6,7 +6,7 @@
 // popup.js 는 import 시점에 DOM 을 조립하므로, 시나리오마다 resetModules + 동적 import 로 다시 태운다.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
-function mockChrome({ granted = true, tradeTab = true, commandKeys = { 'toggle-panel': 'Alt+B', 'save-search': 'Alt+S' }, shortcutError = false } = {}) {
+function mockChrome({ granted = true, tradeTab = true, commandKeys = { 'toggle-panel': 'Alt+N', 'save-search': 'Alt+S' }, shortcutError = false, browser = { family: 'chrome', windows: true }, settingsError = false } = {}) {
   const calls = { create: [], reload: [], sendMessage: [], request: 0, set: [], closed: 0 }
   // 팝업 버튼은 대부분 마지막에 window.close() 를 부른다. jsdom 에서 이건 **진짜로 창을 닫아**
   // 다음 테스트의 document 를 무효로 만든다 → 스텁으로 덮고, 닫았는지도 함께 확인한다.
@@ -18,8 +18,9 @@ function mockChrome({ granted = true, tradeTab = true, commandKeys = { 'toggle-p
         calls.sendMessage.push(m)
         if (m.type === 'ba-shortcuts') {
           if (shortcutError) throw new Error('worker unavailable')
-          return { ok: true, keys: commandKeys }
+          return { ok: true, keys: commandKeys, browser }
         }
+        if (m.type === 'ba-open-shortcuts') return { ok: !settingsError }
         return { ok: true }
       },
     },
@@ -51,22 +52,31 @@ beforeEach(() => { document.body.innerHTML = '' })
 
 describe('팝업 렌더', () => {
   it('실제 배정된 패널 단축키만 보여 준다 (웨일 Alt+B 충돌 및 사용자 지정)', async () => {
-    await mountPopup({ commandKeys: { 'toggle-panel': '', 'save-search': 'Ctrl+Shift+S' } })
+    await mountPopup({ commandKeys: { 'toggle-panel': '', 'save-search': 'Ctrl+Shift+S' }, browser: { family: 'whale', windows: true } })
     expect(document.querySelector('.pop-sc-keys[data-cmd="toggle-panel"]').textContent).toBe('지정 안 됨')
     expect([...document.querySelectorAll('.pop-sc-keys[data-cmd="save-search"] kbd')].map(e => e.textContent)).toEqual(['Ctrl', 'Shift', 'S'])
+    const notice = document.getElementById('pop-shortcut-warning')
+    expect(notice.hidden).toBe(false)
+    expect(document.getElementById('pop-shortcut-limit').hidden).toBe(true)
+    expect(notice.textContent).toContain('Alt+M 시도')
+    expect(notice.textContent).toContain('모두 확인할 수 없어요')
+    expect(document.getElementById('pop-shortcuts-label').textContent).toContain('웨일')
   })
 
   it('실제 배정을 확인할 수 없을 때 제안 키를 배정된 것처럼 표시하지 않는다', async () => {
     await mountPopup({ shortcutError: true })
     expect([...document.querySelectorAll('.pop-sc-keys[data-cmd]')].map(e => e.textContent)).toEqual(['확인 실패', '확인 실패'])
     expect(document.querySelectorAll('.pop-sc-keys[data-cmd] kbd')).toHaveLength(0)
+    expect(document.getElementById('pop-shortcut-warning').hidden).toBe(true)
   })
 
   it('정상 기본 키와 검색 단축키는 기존대로 표시한다', async () => {
     await mountPopup()
-    expect([...document.querySelectorAll('.pop-sc-keys[data-cmd="toggle-panel"] kbd')].map(e => e.textContent)).toEqual(['Alt', 'B'])
+    expect([...document.querySelectorAll('.pop-sc-keys[data-cmd="toggle-panel"] kbd')].map(e => e.textContent)).toEqual(['Alt', 'N'])
     expect([...document.querySelectorAll('.pop-sc-keys[data-cmd="save-search"] kbd')].map(e => e.textContent)).toEqual(['Alt', 'S'])
     expect([...document.querySelectorAll('.pop-sc-keys:not([data-cmd]) kbd')].map(e => e.textContent)).toEqual(['Alt', 'K', 'Alt', 'F', 'Alt', 'A', 'Alt', 'G'])
+    expect(document.getElementById('pop-shortcut-warning').hidden).toBe(true)
+    expect(document.getElementById('pop-shortcut-limit').textContent).toContain('동작하지 않을 수 있어요')
   })
 
   it('핵심 버튼이 모두 있고 버전이 표시된다', async () => {
@@ -119,4 +129,27 @@ describe('팝업 액션', () => {
     expect(calls.request).toBe(1)
     expect(calls.reload).toContain(7)
   })
+})
+
+it('단축키 설정은 사용자가 클릭해야 열며, 실패하면 팝업을 유지한다', async () => {
+  const calls = await mountPopup({ commandKeys: { 'toggle-panel': '', 'save-search': 'Alt+V' }, settingsError: true })
+  expect(document.getElementById('pop-shortcut-warning').textContent).toContain('Alt+M 시도')
+  expect(calls.sendMessage).not.toContainEqual({ type: 'ba-open-shortcuts' })
+  document.getElementById('pop-shortcuts').click()
+  await new Promise(r => setTimeout(r, 0))
+  expect(calls.sendMessage).toContainEqual({ type: 'ba-open-shortcuts' })
+  expect(calls.closed).toBe(0)
+  expect(document.getElementById('pop-shortcuts-label').textContent).toContain('열지 못했어요')
+})
+
+
+it('사용자가 직접 유지한 Alt+B는 새 기본값으로 덮어쓰지 않는다', async () => {
+  const calls = await mountPopup({ commandKeys: {'toggle-panel': 'Alt+B', 'save-search': 'Alt+S'} })
+  expect(document.querySelector('.pop-sc-keys[data-cmd="toggle-panel"]').textContent).toBe('AltB')
+  expect(document.getElementById('pop-shortcut-warning').hidden).toBe(true)
+  expect(calls.sendMessage).toEqual([{type: 'ba-shortcuts'}])
+  document.getElementById('pop-shortcuts').click()
+  await new Promise(r => setTimeout(r, 0))
+  expect(calls.sendMessage).toContainEqual({ type: 'ba-open-shortcuts' })
+  expect(calls.closed).toBe(1)
 })
