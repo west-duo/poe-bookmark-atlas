@@ -7,6 +7,10 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## 브라우저 호환성 확장 검토 (2026-12-11)
+
+- [지원표 및 포팅 계획](reviews/2026-12-11-브라우저-호환성-확장-검토.md) 검증 기준 85fa080. Chrome·Edge·Whale 실제 테스트 프로필 mock 기록/저장/재열기 성공, Firefox 원본 SW 방식 설치 불가(시험용 background.scripts 패키지만 임시 설치 성공). Brave/Opera/Vivaldi 문서 확인만, Safari 별도 macOS 패키징. 공통 Chromium 유지, Firefox 별도 빌드/실기/서명 검증 후 지원. 1,170 테스트 및 빌드 통과. 스토어 미배포.
+
 ## 웨일 단축키 충돌 확인 및 팝업 실제 배정 표시 (2026-12-11)
 
 - [검증 보고서](reviews/2026-12-11-웨일-단축키-호환성.md): 웨일 5.41.429.7의 기본 스크랩북 Alt+B가 확장 패널 단축키와 충돌. 실제 배정 없는 키의 팝업 오안내를 수정하고 사용자 설정·manifest·권한·저장 데이터를 유지한다. Chrome/Whale 테스트 프로필에서 mock 패널/저장/새로고침/단축키 관리 페이지 확인, 1,170 테스트 및 빌드 통과. 실제 스토어 설치·실계정·제보자 증상은 미확인. 운영 배포 없음.
