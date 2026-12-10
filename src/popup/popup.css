@@ -37,6 +37,7 @@ body {
 .pop-sc-row { display: flex; align-items: center; gap: 10px; }
 .pop-sc-row > span { flex: 1; min-width: 0; font-size: 12.5px; color: #d8d3ee; }
 .pop-sc-keys { display: inline-flex; gap: 4px; flex: none; }
+.pop-sc-state { color: #bdb6d8; font-size: 11px; white-space: nowrap; }
 .pop-sc kbd { font-family: inherit; font-size: 11px; font-weight: 700; color: #e6e3f5; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.16); border-bottom-width: 2px; border-radius: 6px; padding: 3px 8px; min-width: 22px; text-align: center; }
 .pop-sc-edit { margin-top: 11px; width: 100%; display: flex; align-items: center; gap: 8px; background: rgba(125, 211, 252, 0.08); border: 1px solid rgba(125, 211, 252, 0.28); border-radius: 9px; padding: 9px 11px; cursor: pointer; font-family: inherit; text-align: left; transition: background 0.15s, border-color 0.15s; }
 .pop-sc-edit:hover { background: rgba(125, 211, 252, 0.16); border-color: rgba(125, 211, 252, 0.5); }

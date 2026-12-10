@@ -1,14 +1,15 @@
 // POE 북마크 아틀라스 — 확장 팝업 (확장 팝업.dc.html 재현)
 import './popup.css'
 import { icon } from '../lib/icons.js'
+import { shortcutKeys } from '../lib/commandKeys.js'
 import icon128 from '../icons/icon128.png'
 import cafeImg from '../icons/naver_cafe_logo.webp'
 import ytImg from '../icons/yt_icon_rgb.png'
 import discordImg from '../icons/icon_clyde_white_RGB.png'
 
 const SHORTCUTS_PANEL = [
-  { label: '패널 열기 / 접기', keys: ['Alt', 'B'] },
-  { label: '현재 검색 저장', keys: ['Alt', 'S'] },
+  { label: '패널 열기 / 접기', command: 'toggle-panel' },
+  { label: '현재 검색 저장', command: 'save-search' },
   { label: '북마크·히스토리 검색', keys: ['Alt', 'K'] },
 ]
 const SHORTCUTS_STAT = [
@@ -19,7 +20,7 @@ const SHORTCUTS_STAT = [
 const TRADE_HOME = 'https://poe.kakaogames.com/trade2/search/poe2'
 
 const version = chrome.runtime.getManifest().version
-const scRow = (s) => `<div class="pop-sc-row"><span>${s.label}</span><span class="pop-sc-keys">${s.keys.map((k) => `<kbd>${k}</kbd>`).join('')}</span></div>`
+const scRow = (s) => `<div class="pop-sc-row"><span>${s.label}</span><span class="pop-sc-keys"${s.command ? ` data-cmd="${s.command}"` : ''}>${s.command ? '<span class="pop-sc-state">확인 중</span>' : s.keys.map((k) => `<kbd>${k}</kbd>`).join('')}</span></div>`
 
 document.getElementById('app').innerHTML = `
   <div class="pop">
@@ -55,6 +56,35 @@ document.getElementById('app').innerHTML = `
 
 // ── 핸들러 ──
 const $ = (id) => document.getElementById(id)
+// Manifest의 제안 키와 실제 배정은 다를 수 있다(웨일의 Alt+B 등 브라우저 키 충돌).
+// 패널과 같은 서비스 워커 응답을 써서 배정되지 않은 키를 동작한다고 안내하지 않는다.
+async function renderCommandKeys() {
+  let keys
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'ba-shortcuts' })
+    if (result?.ok) keys = result.keys
+  } catch (_) {}
+  for (const el of document.querySelectorAll('.pop-sc-keys[data-cmd]')) {
+    const value = keys?.[el.dataset.cmd]
+    const parts = shortcutKeys(value)
+    el.replaceChildren()
+    if (!parts.length) {
+      const state = document.createElement('span')
+      state.className = 'pop-sc-state'
+      state.textContent = typeof value === 'string' ? '지정 안 됨' : '확인 실패'
+      state.title = '패널 단축키 변경하기에서 실제 배정된 단축키를 확인하세요.'
+      el.appendChild(state)
+      continue
+    }
+    for (const part of parts) {
+      const kbd = document.createElement('kbd')
+      kbd.textContent = part
+      el.appendChild(kbd)
+    }
+  }
+}
+renderCommandKeys()
+
 const isTrade = (url) => /(poe\.kakaogames\.com|www\.pathofexile\.com)\/trade2?\//i.test(url || '')
 async function activeTab() { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); return t }
 

@@ -6,7 +6,7 @@
 // popup.js 는 import 시점에 DOM 을 조립하므로, 시나리오마다 resetModules + 동적 import 로 다시 태운다.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
-function mockChrome({ granted = true, tradeTab = true } = {}) {
+function mockChrome({ granted = true, tradeTab = true, commandKeys = { 'toggle-panel': 'Alt+B', 'save-search': 'Alt+S' }, shortcutError = false } = {}) {
   const calls = { create: [], reload: [], sendMessage: [], request: 0, set: [], closed: 0 }
   // 팝업 버튼은 대부분 마지막에 window.close() 를 부른다. jsdom 에서 이건 **진짜로 창을 닫아**
   // 다음 테스트의 document 를 무효로 만든다 → 스텁으로 덮고, 닫았는지도 함께 확인한다.
@@ -14,7 +14,14 @@ function mockChrome({ granted = true, tradeTab = true } = {}) {
   globalThis.chrome = {
     runtime: {
       getManifest: () => ({ version: '0.9.2' }),
-      sendMessage: async (m) => { calls.sendMessage.push(m); return { ok: true } },
+      sendMessage: async (m) => {
+        calls.sendMessage.push(m)
+        if (m.type === 'ba-shortcuts') {
+          if (shortcutError) throw new Error('worker unavailable')
+          return { ok: true, keys: commandKeys }
+        }
+        return { ok: true }
+      },
     },
     tabs: {
       query: async () => [{ id: 7, url: tradeTab ? 'https://poe.kakaogames.com/trade/search/Standard' : 'https://example.com/' }],
@@ -43,6 +50,25 @@ async function mountPopup(opts) {
 beforeEach(() => { document.body.innerHTML = '' })
 
 describe('팝업 렌더', () => {
+  it('실제 배정된 패널 단축키만 보여 준다 (웨일 Alt+B 충돌 및 사용자 지정)', async () => {
+    await mountPopup({ commandKeys: { 'toggle-panel': '', 'save-search': 'Ctrl+Shift+S' } })
+    expect(document.querySelector('.pop-sc-keys[data-cmd="toggle-panel"]').textContent).toBe('지정 안 됨')
+    expect([...document.querySelectorAll('.pop-sc-keys[data-cmd="save-search"] kbd')].map(e => e.textContent)).toEqual(['Ctrl', 'Shift', 'S'])
+  })
+
+  it('실제 배정을 확인할 수 없을 때 제안 키를 배정된 것처럼 표시하지 않는다', async () => {
+    await mountPopup({ shortcutError: true })
+    expect([...document.querySelectorAll('.pop-sc-keys[data-cmd]')].map(e => e.textContent)).toEqual(['확인 실패', '확인 실패'])
+    expect(document.querySelectorAll('.pop-sc-keys[data-cmd] kbd')).toHaveLength(0)
+  })
+
+  it('정상 기본 키와 검색 단축키는 기존대로 표시한다', async () => {
+    await mountPopup()
+    expect([...document.querySelectorAll('.pop-sc-keys[data-cmd="toggle-panel"] kbd')].map(e => e.textContent)).toEqual(['Alt', 'B'])
+    expect([...document.querySelectorAll('.pop-sc-keys[data-cmd="save-search"] kbd')].map(e => e.textContent)).toEqual(['Alt', 'S'])
+    expect([...document.querySelectorAll('.pop-sc-keys:not([data-cmd]) kbd')].map(e => e.textContent)).toEqual(['Alt', 'K', 'Alt', 'F', 'Alt', 'A', 'Alt', 'G'])
+  })
+
   it('핵심 버튼이 모두 있고 버전이 표시된다', async () => {
     await mountPopup()
     expect(document.getElementById('pop-toggle')).toBeTruthy()
