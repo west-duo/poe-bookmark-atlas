@@ -7,6 +7,13 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## 1.1.0 심사 준비 (2026-12-11, 미제출·미게시)
+
+- 기준 `origin/develop@345f53e`(#161). 공개 CWS 표기는 1.0.0이며, 이후 통합된 검색 4곳의 퍼지/OR, 리그 이관 안내, 1.1.0 새 기능 투어, 성능 개선·단축키 변경을 포함하므로 1.1.0을 선택했다. manifest/package/lock 버전과 업데이트 노트 및 CWS 설명 초안을 일치시켰다. 기존 1.0.0 노트·ZIP·GitHub draft는 그대로 둔다.
+- 파일 `deploy/poe-bookmark-atlas-1.1.0.zip` (43파일, 835,906 bytes, SHA256 `1028eaa22192ef759edff18f19bb581cdd901271d74a88226ab90e004b353f74`) 및 `deploy/RELEASE-1.1.0.md`, `STORE-LISTING-1.1.0-DRAFT.md`, `REVIEW-1.1.0.md` 준비. 기존 파일 덮어쓰기 없음. manifest/권한/호스트/명령 ID/대상 경로와 MIT 동봉 검사 성공(기본 N·mac B·저장 S).
+- npm test 78파일 1,177개, build, license 확인 PASS. 실제 Chrome159·Whale156에서 새 ZIP 신규 설치 + 기존 1.0.0 ZIP에서 같은 경로/확장 ID/프로필 업그레이드 확인. mock 검색으로 저장한 기록·북마크·폴더·조건 묶음·UI 설정 등 9개 저장 키 동일, 새 투어·노트 NEW 및 이전 검색 다시 열기, 기본 단축키 N/S 확인. 실제 스토어 설치·서명·배포·로그인 거래소·OS 물리 입력 미검증.
+- **심사 제출과 공개 게시 모두 사용자가 별도로 결정한다.** 기존 CWS 항목에 ZIP 업로드, 새 설명은 별도 초안 참고, 심사 후 수동 게시 원하면 자동 게시 해제. main 병합·태그·공개 GitHub release·스토어 제출/게시를 수행하지 않았다. 심사 후보 날짜(12/12)는 실제 공개 확정 시점과 구분한다.
+
 ## 패널 단축키 기본값 변경 및 충돌 복구 (2026-12-11, 미배포)
 
 - Windows/기본 패널 열기 Alt+B→Alt+N, macOS Alt+B 및 저장 Alt+S 유지. 명령 ID·권한·저장 데이터·manifest 버전 unchanged. 실제 배정/미할당/조회 실패를 구분하고, 팝업/패널에서 브라우저 설정을 직접 열어 사용자가 변경하도록 한다. 자동 재배정 없음. Windows 실측 N 재시도, M/V 대안(FF V 제외), 자기 다른 명령과 중복 제외, 모든 충돌 감지/실제 발동 보장 불가 안내.
