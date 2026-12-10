@@ -1243,6 +1243,10 @@
 .ba-tour-step { font-size: 10.5px; font-weight: 800; color: var(--ba-violet-2); letter-spacing: .04em; }
 .ba-tour-title { font-size: 14px; font-weight: 800; color: var(--ba-text-strong); margin: 4px 0 6px; }
 .ba-tour-card p { font-size: 12px; line-height: 1.6; color: var(--ba-text); margin: 0; }
+/* 투어 카드 안의 예시 그림(리그 이관 띠·실패 카드) — 진짜 부품과 같은 클래스를 쓰되 눌리지 않게 한다. */
+.ba-tour-mock { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; pointer-events: none; user-select: none; }
+.ba-tour-mock .ba-wnudge { margin: 0; }
+.ba-tour-mock .ba-migfail { flex: none; margin-top: 0; }
 .ba-tour-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .ba-tour-skip, .ba-tour-prev { font-size: 11.5px; font-weight: 700; color: var(--ba-text-muted); background: rgba(255,255,255,.06); border: 1px solid var(--ba-border); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-family: inherit; }
 .ba-tour-skip { margin-right: auto; }   /* 건너뛰기는 좌측, 이전·다음은 우측 */
