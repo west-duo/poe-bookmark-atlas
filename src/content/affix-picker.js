@@ -6,7 +6,7 @@
 // 디자인: 글래스 시안 1번(가운데 시트) + 트리거는 티어 칩 모양(사용자 결정 2026-09-15).
 // 실제로 넣는 일은 MAIN world 의 stat-adder.js 가 한다. 이 파일은 DOM 과 사용자 선택만 다룬다.
 
-import { filterAffixes, affixPicksOf, uniquePicks, allAffixItems, SPECIAL_POOLS } from '../lib/affixList.js'
+import { createPreparedAffixFilter, affixPicksOf, uniquePicks, allAffixItems, SPECIAL_POOLS } from '../lib/affixList.js'
 import { groupByCategory } from '../lib/affixCategory.js'
 import { bindPageTip, hidePageTip } from './page-tip.js'
 import { buildTypeDoll } from './affix-type-doll.js'
@@ -320,6 +320,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   // item.key → { index: 고른 값(-1 = 빈칸), role, item } — 유형을 바꿔도 고른 것은 남는다.
   // id 가 아니라 key(풀:id)로 쥔다 — 같은 능력치가 일반과 에센스에 함께 있다.
   const selected = new Map()
+  let affixFinder = null // 현재 그린 탭·부위·베이스의 행만
   let rows = [] // {item, row, box, pills, roles}
   let sections = [] // {el, rows, setOpen, startOpen}
   let bands = [] // 공급원 띠 {el, rows, setOpen, startOpen}
@@ -697,6 +698,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
 
   /** 지금 유형·탭으로 본문을 다시 그린다. 고른 것(selected)은 그대로 둔다. */
   const render = () => {
+    affixFinder?.clear()
+    affixFinder = null
     const l = current.list
     doll.setCurrent(current.cls)
     for (const b of modeBtns) {
@@ -918,7 +921,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
 
   const applySearch = () => {
     const term = search.value.trim()
-    const found = filterAffixes(rows.map((r) => r.item), term)
+    affixFinder ??= createPreparedAffixFilter(rows.map((r) => r.item))
+    const found = affixFinder.find(term)
     const rank = new Map(found.map((it, i) => [it, i]))
     for (const r of rows) r.row.hidden = !rank.has(r.item)
     // 검색 중에는 묶음 안에서 맞은 정도가 높은 줄을 위로, 검색을 지우면 원래 순서로 되돌린다.
@@ -995,6 +999,9 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   function close() {
     if (closed) return
     closed = true
+    affixFinder?.clear()
+    affixFinder = null
+    uniquePane?.clearSearchIndexes()
     doc.removeEventListener('keydown', onKey, true)
     hidePageTip() // 행 위에 떠 있던 툴팁 — 행이 사라지면 mouseleave 가 오지 않는다
     pop.remove()

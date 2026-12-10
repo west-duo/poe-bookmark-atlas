@@ -8,7 +8,7 @@
 //         o?: 1(빌드 때 거래소 매물에서 본 속성), was?: 목록에 고정처럼 적혀 있던 변형 문구 }
 
 import { displayText } from './uniqueObserved.js'
-import { fuzzyAlternatives, createFuzzyScorer } from './fuzzySearch.js'
+import { fuzzyAlternatives, createFuzzyScorer, createSharedFieldScorer } from './fuzzySearch.js'
 
 /** 고른 PoE2 고유의 타락 후보. 거래소 조건과 값은 비고유 속성 목록과 같은 부위 표에서 읽는다. */
 export function uniqueCorruptionLines(entry, { affixes, statMap, ilvlMax = null }) {
@@ -137,12 +137,67 @@ export function findUniques(table, term, cls, mutationWord = '함양', corruptio
   const all = Array.isArray(table?.u) ? table.u : []
   const alts = fuzzyAlternatives(term)
   if (!alts.length) return all.filter((e) => cls && e.c === cls).sort(byName)
+  // 호출마다 별도 색인을 쓰는 공개 함수는 기존의 항목별 지연 콜백 규칙을 유지한다.
+  const ownScorer = createFuzzyScorer(all, uniqueFields(mutationWord), 1)
+  const nameScorer = createFuzzyScorer(all, (e) => [e.n])
+  return rankUniques(all, alts, cls, ownScorer, nameScorer, corruptionForUnique
+    ? (e) => createFuzzyScorer([e], () => corruptionForUnique(e).map((line) => line.t))
+    : null)
+}
+
+const uniqueFields = (mutationWord) => (e) => [
+  e.n, e.b,
+  ...LINE_KINDS.flatMap((k) => (e[k] ?? []).flatMap((l) => [l.t, l.was ?? ''])),
+  e.m?.length ? mutationWord : '',
+]
+
+/**
+ * 팝오버 한 개의 불변 표 및 거래소/아이템 레벨로 고정한 타락 콜백만 쓴다.
+ * 클래스 선택은 검색 범위가 아니라 순위/빈 검색에서만 쓰이므로 색인을 다시 만들지 않는다.
+ * 다른 표·타락 범위는 반드시 새 finder를 만들고, 닫을 때 clear()로 색인 참조를 끊는다.
+ * 빈 검색에서는 색인을 만들지 않는다. 토큰별 점수 표는 매 검색이 끝나면 버린다.
+ */
+export function createPreparedUniqueFinder(table, mutationWord = '함양', corruptionForUnique) {
+  const all = Array.isArray(table?.u) ? table.u : []
+  let otherScorer = null
+  let nameScorer = null
+  let corruptionScorer = null
+  const clear = () => { otherScorer = null; nameScorer = null; corruptionScorer = null }
+  const find = (term, cls) => {
+    const alts = fuzzyAlternatives(term)
+    if (!alts.length) return all.filter((e) => cls && e.c === cls).sort(byName)
+    try {
+      // 이름 칸은 primary=1, 나머지는 primary=0. 같은 문구를 수백 번 색인하지 않는다.
+      nameScorer ??= createSharedFieldScorer(all, (e) => [e.n], 1)
+      const fields = uniqueFields(mutationWord)
+      otherScorer ??= createSharedFieldScorer(all, (e) => fields(e).slice(1))
+      const ownScorer = {
+        tokenScores: (tokens, e) => {
+          const names = nameScorer.tokenScores(tokens, e)
+          const others = otherScorer.tokenScores(tokens, e)
+          return names.map((score, i) => Math.max(score, others[i]))
+        },
+      }
+      // 화면 콜백은 부위/베이스/레벨 조건이 이미 고정된 순수 함수다.
+      // 처음 본래 필드에 없는 조각을 만났을 때만 전체 타락 색인을 만들고, 항목별 점수는 서로 공유하지 않는다.
+      const corruption = corruptionForUnique ? () => {
+        corruptionScorer ??= createSharedFieldScorer(all, (e) => (corruptionForUnique(e) ?? []).map((line) => line.t))
+        return corruptionScorer
+      } : null
+      return rankUniques(all, alts, cls, ownScorer, nameScorer, corruption)
+    } finally {
+      otherScorer?.clearScores()
+      nameScorer?.clearScores()
+      corruptionScorer?.clearScores()
+    }
+  }
+  return { find, clear }
+}
+
+function rankUniques(all, alts, cls, ownScorer, nameScorer, createCorruptionScorer) {
   const intrinsicHits = new Set()
   const nameHits = new Set()
   const scores = new Map()
-  const fieldsOf = (e) => [e.n, e.b, ...LINE_KINDS.flatMap((k) => (e[k] ?? []).flatMap((l) => [l.t, l.was ?? ''])), e.m?.length ? mutationWord : '']
-  const ownScorer = createFuzzyScorer(all, fieldsOf, 1)
-  const nameScorer = createFuzzyScorer(all, (e) => [e.n])
   for (const e of all) {
     // 이름(첫 필드 — 맞으면 +8) · 베이스 · 속성 문구. 베이스까지 가산하면 「화려한 건틀릿」 같은 베이스 일치가 이름 일치와 동점이 된다. was — 매물 관찰로 무작위 풀이 된 줄의 원래 문구(「시작 지점」 · 「칼구르」로도 찾게)
     let corruption = null // 타락 줄은 필요할 때 한 번만 만든다
@@ -154,8 +209,8 @@ export function findUniques(table, term, cls, mutationWord = '함양', corruptio
       let total = own.reduce((s, x) => s + x, 0)
       const ownAll = own.every((x) => x > 0)
       if (!ownAll) {
-        if (!corruptionForUnique) continue
-        corruption ??= createFuzzyScorer([e], () => corruptionForUnique(e).map((line) => line.t))
+        if (!createCorruptionScorer) continue
+        corruption ??= createCorruptionScorer(e)
         const extra = corruption.tokenScores(tokens.filter((_, i) => !own[i]), e)
         if (extra.some((x) => !x)) continue
         total += extra.reduce((s, x) => s + x, 0)

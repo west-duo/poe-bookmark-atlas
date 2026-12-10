@@ -266,9 +266,27 @@ export function affixFilterValue(item, choiceIndex) {
  * @param {string} term
  */
 export function filterAffixes(items, term) {
-  const alts = fuzzyAlternatives(term)
-  if (!alts.length) return items
-  const scorer = createFuzzyScorer(items, (it) => [it.text])
+  return createPreparedAffixFilter(items).find(term)
+}
+
+/** 한 번 그린 탭·베이스(불변 행)에서만 색인을 공유한다. 새 범위는 새 filter로 바꾼다. */
+export function createPreparedAffixFilter(items) {
+  let scorer = null
+  const clear = () => { scorer = null }
+  const find = (term) => {
+    const alts = fuzzyAlternatives(term)
+    if (!alts.length) return items
+    try {
+      scorer ??= createFuzzyScorer(items, (it) => [it.text])
+      return rankAffixes(items, alts, scorer)
+    } finally {
+      scorer?.clearScores()
+    }
+  }
+  return { find, clear }
+}
+
+function rankAffixes(items, alts, scorer) {
   return items
     .map((it, i) => ({ it, i, s: scorer.bestScore(alts, it) }))
     .filter((x) => x.s >= 0)
