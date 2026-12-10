@@ -1,7 +1,7 @@
 // POE 북마크 아틀라스 — 확장 팝업 (확장 팝업.dc.html 재현)
 import './popup.css'
 import { icon } from '../lib/icons.js'
-import { shortcutKeys } from '../lib/commandKeys.js'
+import { shortcutKeys, shortcutAdvice, shortcutSettingsLabel, SHORTCUT_LIMIT, SHORTCUT_ASSIGNED_LIMIT } from '../lib/commandKeys.js'
 import icon128 from '../icons/icon128.png'
 import cafeImg from '../icons/naver_cafe_logo.webp'
 import ytImg from '../icons/yt_icon_rgb.png'
@@ -32,13 +32,15 @@ document.getElementById('app').innerHTML = `
     <div class="pop-sc">
       <div class="pop-sc-label">패널 단축키</div>
       <div class="pop-sc-list">${SHORTCUTS_PANEL.map(scRow).join('')}</div>
-      <div class="pop-sc-label">검색 단축키</div>
-      <div class="pop-sc-list">${SHORTCUTS_STAT.map(scRow).join('')}</div>
+      <div id="pop-shortcut-warning" class="pop-shortcut-warning" role="status" hidden></div>
       <button class="pop-sc-edit" id="pop-shortcuts">
         <span class="ic-box">${icon('pencil', 14)}</span>
-        <span class="tx"><b>패널 단축키 변경하기</b><small>chrome://extensions/shortcuts 열기</small></span>
+        <span class="tx"><b>패널 단축키 변경하기</b><small id="pop-shortcuts-label">브라우저 확장 단축키 설정</small></span>
         <span class="ext">${icon('external', 14)}</span>
       </button>
+      <p class="pop-shortcut-limit" id="pop-shortcut-limit">${SHORTCUT_ASSIGNED_LIMIT}</p>
+      <div class="pop-sc-label">검색 단축키</div>
+      <div class="pop-sc-list">${SHORTCUTS_STAT.map(scRow).join('')}</div>
     </div>
     <div class="pop-cta">
       <button class="pop-btn pop-btn--primary" id="pop-toggle">${icon('bookmark', 15)}패널 열기 / 접기</button>
@@ -59,10 +61,10 @@ const $ = (id) => document.getElementById(id)
 // Manifest의 제안 키와 실제 배정은 다를 수 있다(웨일의 Alt+B 등 브라우저 키 충돌).
 // 패널과 같은 서비스 워커 응답을 써서 배정되지 않은 키를 동작한다고 안내하지 않는다.
 async function renderCommandKeys() {
-  let keys
+  let keys, browser, occupied
   try {
     const result = await chrome.runtime.sendMessage({ type: 'ba-shortcuts' })
-    if (result?.ok) keys = result.keys
+    if (result?.ok) { keys = result.keys; browser = result.browser; occupied = result.occupied }
   } catch (_) {}
   for (const el of document.querySelectorAll('.pop-sc-keys[data-cmd]')) {
     const value = keys?.[el.dataset.cmd]
@@ -70,7 +72,7 @@ async function renderCommandKeys() {
     el.replaceChildren()
     if (!parts.length) {
       const state = document.createElement('span')
-      state.className = 'pop-sc-state'
+      state.className = 'pop-sc-state' + (typeof value === 'string' ? ' is-unassigned' : '')
       state.textContent = typeof value === 'string' ? '지정 안 됨' : '확인 실패'
       state.title = '패널 단축키 변경하기에서 실제 배정된 단축키를 확인하세요.'
       el.appendChild(state)
@@ -82,6 +84,17 @@ async function renderCommandKeys() {
       el.appendChild(kbd)
     }
   }
+  const notice = $('pop-shortcut-warning')
+  const advice = shortcutAdvice(keys, browser, occupied)
+  notice.hidden = !advice.length
+  $('pop-shortcut-limit').hidden = advice.length > 0
+  if (advice.length) {
+    const title = document.createElement('b'); title.textContent = '단축키가 지정되지 않았어요'
+    const details = document.createElement('p'); details.textContent = advice.map(a => a.label + ': ' + (a.candidate ? a.candidate + ' 시도' + (a.alternatives.length ? ' (대안: ' + a.alternatives.join(', ') + ')' : '') : '다른 키 직접 지정 (미검증)') + (a.retry ? ' · 기본 ' + a.retry + ' 재시도 가능' : '')).join(' / ')
+    const limit = document.createElement('small'); limit.textContent = SHORTCUT_LIMIT
+    notice.replaceChildren(title, details, limit)
+  }
+  $('pop-shortcuts-label').textContent = shortcutSettingsLabel(browser)
 }
 renderCommandKeys()
 
@@ -154,4 +167,10 @@ $('pop-notes').onclick = async () => {
   try { await chrome.runtime.sendMessage({ type: 'ba-open-update', all: true }) } catch (_) {}
   window.close()
 }
-$('pop-shortcuts').onclick = () => { chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }); window.close() }
+$('pop-shortcuts').onclick = async () => {
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'ba-open-shortcuts' })
+    if (result?.ok) { window.close(); return }
+  } catch (_) {}
+  $('pop-shortcuts-label').textContent = '열지 못했어요 · 브라우저 확장 관리에서 직접 변경'
+}
