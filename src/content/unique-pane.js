@@ -9,7 +9,7 @@
 // 함양 오브는 속성을 **최대 2개까지** 바꾼다(오브 설명) — 빨간 줄 둘을 모두 필수로 둘 수 있다.
 
 import { findUniques, lineState, lineRange, cleanLineValue, uniqueKey, pickable } from '../lib/uniqueList.js'
-import { fuzzyAlternatives, fuzzyBestScore } from '../lib/fuzzySearch.js'
+import { fuzzyAlternatives, createFuzzyScorer } from '../lib/fuzzySearch.js'
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { isPendingWeapon } from '../lib/itemClass.js'
@@ -283,9 +283,10 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
         original ??= [...wrap.querySelectorAll('.ba-uq-row')]
         // 속성 목록과 같은 퍼지 매처(쉼표·| 는 「또는」). 검색 중에는 같은 부모(소분류) 안에서 맞은 정도가 높은 줄을 위로 올린다.
         const alts = fuzzyAlternatives(q.value)
+        const scorer = alts.length ? createFuzzyScorer(original, (r) => [r.querySelector('.ba-uq-text')?.textContent ?? '']) : null
         const score = new Map()
         for (const r of original) {
-          const s = alts.length ? fuzzyBestScore(alts, [r.querySelector('.ba-uq-text')?.textContent ?? '']) : 0
+          const s = scorer ? scorer.bestScore(alts, r) : 0
           r.hidden = s < 0
           score.set(r, s)
         }

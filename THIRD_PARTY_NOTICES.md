@@ -19,10 +19,11 @@
 
 ## JavaScript 실행 의존성 (확장에 번들됨)
 
-- `fastest-levenshtein` 1.0.16 — 패널 검색의 오타 하나 허용(`src/lib/fuzzySearch.js`)
-  - Copyright (c) 2020 Kasper Unn Weihe
+- `@west-duo/fuzzy-ko` 0.1.0 — shared panel search matcher (`src/lib/fuzzySearch.js`)
+  - Copyright (c) 2026 seominugi
   - License: MIT
-  - Source: https://github.com/ka-weihe/fastest-levenshtein
+  - Source: https://github.com/west-duo/fuzzy-ko
+  - Full license in the distributed extension: `licenses/fuzzy-ko-LICENSE.txt`
 
 ## Pretendard
 

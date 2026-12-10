@@ -32,3 +32,13 @@ describe('퍼지 검색', () => {
     expect(texts(', |')).toHaveLength(items.length) // 낱말이 없으면 거르지 않는다
   })
 })
+
+it('uses shared normalization but keeps list-specific ranking and no typo truncation', () => {
+  const source = Array.from({ length: 25 }, (_, i) => ({ text: '생명력', id: i }))
+  expect(filterAffixes(source, '생명럭')).toEqual(source)
+  expect(fuzzyAlternatives('  ~화염 ， ＮＥＷ ｜５０ ')).toEqual([['화염'], ['new'], ['50']])
+  const numbers = [{ text: '피해 50%' }, { text: '피해 -50%' }, { text: '피해 150%' }]
+  expect(filterAffixes(numbers, '５０')).toEqual([numbers[0]])
+  expect(filterAffixes(numbers, '-50')).toEqual([numbers[1]])
+  expect(filterAffixes(source, '~ , |')).toBe(source)
+})

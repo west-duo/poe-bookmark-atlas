@@ -21,7 +21,7 @@ import { nextDelay, retryAfterMs, waitSeconds } from '../../lib/tradeRate.js'
 import { runBulkWatchCheck, watchNudge, NUDGE_SNOOZE_MS } from '../../lib/watchRefresh.js'
 import { rarityOfQuery } from '../../lib/searchRarity.js'
 import { SECTIONS, SECTION_LABEL, DEFAULT_SEC_ORDER, normalizeSecOrder } from '../../lib/secOrder.js'
-import { fuzzyAlternatives, fuzzyBestScore } from '../../lib/fuzzySearch.js'
+import { fuzzyAlternatives, createFuzzyScorer } from '../../lib/fuzzySearch.js'
 import { MULTI_TIP, MULTI_HINT_HTML } from '../multiHint.js'
 
 // content script(ISOLATED)에선 번들 에셋을 확장 URL로 해석해야 함.
@@ -345,7 +345,9 @@ function applyFilters(listEl) {
   const alts = fuzzyAlternatives(bmSearch || '')
   // 쉼표·| 만 친 검색어는 찾을 낱말이 없다 — 거르지 않는다
   const term = alts.length ? (bmSearch || '').trim() : ''
-  const scoreOf = (row) => (alts.length ? fuzzyBestScore(alts, [row.dataset.search || '']) : 0)
+  const rows = [...listEl.querySelectorAll('.ba-row[data-kind="history"], .ba-row[data-kind="bookmark"]')]
+  const scorer = alts.length ? createFuzzyScorer(rows, (row) => [row.dataset.search || '']) : null
+  const scoreOf = (row) => (scorer ? scorer.bestScore(alts, row) : 0)
   // 안내 줄(여러 개는 , 또는 |)은 검색하지 않을 때만 보인다 — 미러 아틀라스와 같다
   const hint = listEl.querySelector('.ba-multi-hint')
   if (hint) hint.hidden = !!(bmSearch || '').trim()

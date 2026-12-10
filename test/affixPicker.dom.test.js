@@ -986,3 +986,30 @@ describe('PoE1 스킬 군 주얼 — 열린 띠', () => {
     expect(onAdd.mock.calls[0][1].orMin).toEqual({ 'or:flag': 1 })
   })
 })
+
+it('unique pool search stays within groups and restores original row identity/order', () => {
+  const pool = [
+    { t: '화염 및 냉기 저항', g: 'resist' },
+    { t: '화염 저항', g: 'resist' },
+    ...Array.from({ length: 6 }, (_, i) => ({ t: '번개 저항 '+(i+1), g: 'resist' })),
+    ...Array.from({ length: 6 }, (_, i) => ({ t: '마나 '+(i+1), g: 'resource' })),
+  ].map((line, i) => ({ ...line, id: 'explicit.stat_'+(i+1) }))
+  const { el } = openAffixPopover({
+    anchor: document.body.appendChild(document.createElement('button')),
+    title: 't', subtitle: 's', list, currentClass: 'Ring',
+    uniques: { u: [{ n: '시험 반지', b: '반지', c: 'Ring', f: [{ t: '무작위', k: 'r', p: pool }] }] },
+    startMode: 'unique', onAdd: vi.fn(), onAddUnique: vi.fn(),
+  })
+  const input = el.querySelector('.ba-uq-pool-find')
+  expect(input).toBeTruthy()
+  const groups = [...el.querySelectorAll('.ba-uq-pool-group')]
+  const rows = g => [...g.querySelectorAll('.ba-uq-row')]
+  const original = groups.map(rows)
+  input.value = '화염저항'; input.dispatchEvent(new Event('input'))
+  expect(groups[1].hidden).toBe(true)
+  expect(rows(groups[0]).filter(r => !r.hidden).map(r => r.querySelector('.ba-uq-text').textContent)).toEqual(['화염 저항','화염 및 냉기 저항'])
+  input.value = ''; input.dispatchEvent(new Event('input'))
+  expect(groups.every(g => !g.hidden)).toBe(true)
+  expect(groups.map(rows)).toEqual(original)
+  expect(groups.flatMap(rows).every(r => !r.hidden)).toBe(true)
+})

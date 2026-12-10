@@ -213,3 +213,29 @@ describe('renderList — 변형(discriminator) 아이템 이름', () => {
   })
 
 })
+
+it('shared fuzzy filtering leaves bookmark/history DOM order intact and restores on blank separators', async () => {
+  for (const [i, title] of ['화염 저항', '냉기 저항', '생명력'].entries()) {
+    await addBookmark(baseRec({ league: 'A', title, dedupeKey: 'bm-fuzzy-'+i, url: 'https://poe.kakaogames.com/trade2/bm'+i }), title)
+    await addHistory(baseRec({ league: 'A', title, dedupeKey: 'hist-fuzzy-'+i, url: 'https://poe.kakaogames.com/trade2/hs'+i }))
+  }
+  const list = await render()
+  const rows = () => [...list.querySelectorAll('.ba-row[data-kind="bookmark"], .ba-row[data-kind="history"]')]
+  const order = () => rows().map((row) => [row.dataset.id, row.dataset.order])
+  const original = order()
+  expect(original).toHaveLength(6)
+  const input = list.querySelector('.ba-search-input[data-scope="bm"]')
+  try {
+    input.value = '냉기|화염'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(rows().filter((row) => row.style.display !== 'none')).toHaveLength(4)
+    expect(order()).toEqual(original)
+    input.value = ' , | '
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(rows().every((row) => row.style.display !== 'none')).toBe(true)
+    expect(order()).toEqual(original)
+  } finally {
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+})
