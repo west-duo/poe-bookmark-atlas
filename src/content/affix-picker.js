@@ -208,6 +208,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const doc = anchor.ownerDocument
   const scrim = el(doc, 'div', 'ba-affix-scrim')
   const pop = el(doc, 'div', AFFIX_POP_CLASS)
+  pop.dataset.game = game
   pop.setAttribute('role', 'dialog')
   pop.setAttribute('aria-modal', 'true')
   pop.setAttribute('aria-label', `${title}에 속성 넣기`)

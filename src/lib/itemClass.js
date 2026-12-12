@@ -21,6 +21,7 @@ export const MOD_FILE_BY_CATEGORY = {
   'weapon.talisman': 'Talisman',
   'weapon.bow': 'Bow',
   'weapon.crossbow': 'Crossbow',
+  'weapon.trap': 'TrapTool',
   'weapon.wand': 'Wand',
   'weapon.sceptre': 'Sceptre',
   'weapon.staff': 'Staff',
@@ -29,7 +30,7 @@ export const MOD_FILE_BY_CATEGORY = {
   'armour.gloves': 'Gloves',
   'armour.boots': 'Boots',
   'armour.quiver': 'Quiver',
-  'armour.shield': 'Shield',
+  // 1.0부터 방패 세 부위의 묶음이다. 베이스가 없으면 티어를 추정하지 않는다.
   'armour.focus': 'Focus',
   'armour.buckler': 'Buckler',
   'accessory.amulet': 'Amulet',
@@ -51,19 +52,8 @@ const FLAT_CATEGORY = { jewel: 'Jewel', 'sanctum.relic': 'Relic', 'map.tablet': 
 /** 부위가 하나로 정해지는 모든 category → modifiers 파일명 (속성 목록의 유형 칩이 쓴다). */
 export const CLASS_BY_CATEGORY = { ...MOD_FILE_BY_CATEGORY, ...FLAT_CATEGORY }
 
-/**
- * PoE2 1.0 준비 무기 — 장비창에는 표시만 한다. 지원할 때 항목을 빼고 실제 데이터와 유형 매핑을 확인한다.
- * 거래소 목록과 게임 데이터에는 미출시 베이스도 들어 있어, 데이터 존재 여부로 활성화하지 않는다.
- */
-const POE2_PENDING_WEAPONS = new Map([
-  ['One_Hand_Sword', '한손 검'], ['Two_Hand_Sword', '양손 검'], ['Dagger', '단검'], ['Trap', '덫'],
-])
-export const UNRELEASED_CLASSES = new Set([...POE2_PENDING_WEAPONS.keys(), 'Claw', 'One_Hand_Axe', 'Two_Hand_Axe', 'Flail'])
-
-/** 출시 전 표가 들어 있어도 이 네 유형의 검색 조건은 지원을 열 때까지 제공하지 않는다. */
-export function isPendingWeapon(cls, game = 'poe2') {
-  return game === 'poe2' && POE2_PENDING_WEAPONS.has(cls)
-}
+// PoE2 1.0: 단검·검·덫은 실제 거래소 유형과 모드 풀이 모두 확인되어 사용한다.
+export const UNRELEASED_CLASSES = new Set(['Claw', 'One_Hand_Axe', 'Two_Hand_Axe', 'Flail'])
 
 /** pobBaseMap 의 PoB 클래스명 → modifiers 파일명. */
 export const MOD_FILE_BY_POB_CLASS = {
@@ -75,7 +65,10 @@ export const MOD_FILE_BY_POB_CLASS = {
   'Boots': 'Boots',
   'Gloves': 'Gloves',
   'Helmets': 'Helmet',
-  'Shields': 'Shield',
+  'Traps': 'TrapTool',
+  'Tower Shields': 'TowerShield',
+  'Crest Shields': 'CrestShield',
+  'Targes': 'Targe',
   'Bucklers': 'Buckler',
   'Quivers': 'Quiver',
   'Foci': 'Focus',
@@ -181,6 +174,8 @@ export const POE1_MOD_FILE_BY_POB_CLASS = {
  * 구체 유형이 없어 묶음 유형으로 맞춰야 하는 부위 — 속성 목록에서 이 부위를 골라 넣으면 거래소 유형을 여기로 바꾼다.
  * 묶음이라 거꾸로(유형 → 부위) 쓰지 않는다: 「플라스크」 만으로는 넷 중 어느 것인지 모른다.
  */
+// 1.0 거래소의 「방패」는 여전히 한 유형이다. 목록은 베이스별 속성 표를 쓰고 넣을 때만 한데 묶는다.
+const POE2_GROUP_CATEGORY = { TowerShield: 'armour.shield', CrestShield: 'armour.shield', Targe: 'armour.shield' }
 const POE1_GROUP_CATEGORY = { LifeFlask: 'flask', ManaFlask: 'flask', HybridFlask: 'flask', UtilityFlask: 'flask' }
 
 /**
@@ -191,7 +186,7 @@ export function classTables(game) {
   if (game === 'poe1') {
     return { byCategory: POE1_MOD_FILE_BY_CATEGORY, flat: {}, classByCategory: POE1_MOD_FILE_BY_CATEGORY, byPobClass: POE1_MOD_FILE_BY_POB_CLASS, unreleased: new Set(), groupCategory: POE1_GROUP_CATEGORY }
   }
-  return { byCategory: MOD_FILE_BY_CATEGORY, flat: FLAT_CATEGORY, classByCategory: CLASS_BY_CATEGORY, byPobClass: MOD_FILE_BY_POB_CLASS, unreleased: UNRELEASED_CLASSES, groupCategory: {} }
+  return { byCategory: MOD_FILE_BY_CATEGORY, flat: FLAT_CATEGORY, classByCategory: CLASS_BY_CATEGORY, byPobClass: MOD_FILE_BY_POB_CLASS, unreleased: UNRELEASED_CLASSES, groupCategory: POE2_GROUP_CATEGORY }
 }
 
 /**
@@ -203,24 +198,31 @@ function own(table, key) {
   return table && Object.hasOwn(table, key) ? table[key] : null
 }
 
-/** 장비창 유형 목록. 선택 가능한 유형에는 거래소 이름을 쓰고, 준비중인 무기는 데이터가 없어도 자리를 보여 준다. */
+/** 장비창 유형 목록. 거래소 유형과 게임 속성 표가 모두 있는 부위만 연다. */
 export function affixClassChoices(categories, affixes, game = 'poe2') {
   const options = Object.entries(categories ?? {})
   if (!options.length) return []
-  const { classByCategory, unreleased } = classTables(game)
-  const pending = new Map(game === 'poe2' ? POE2_PENDING_WEAPONS : [])
+  const { classByCategory, unreleased, groupCategory } = classTables(game)
   const choices = new Map()
   for (const [id, label] of options) {
     const cls = own(classByCategory, id)
-    if (pending.has(cls)) pending.set(cls, label)
-    else if (cls && affixes?.[cls] && !unreleased.has(cls) && !choices.has(cls)) choices.set(cls, { cls, label })
+    if (cls && affixes?.[cls] && !unreleased.has(cls) && !choices.has(cls)) choices.set(cls, { cls, label })
   }
   // 별도 거래소 유형이 없는 부위(PoE1 플라스크 등)는 빌드에 실린 이름으로 표시한다.
   for (const [cls, entry] of Object.entries(affixes ?? {})) {
+    if (game === 'poe2' && groupCategory[cls] && !Object.hasOwn(categories, groupCategory[cls])) continue
     if (!choices.has(cls) && !unreleased.has(cls) && typeof entry?.n === 'string') choices.set(cls, { cls, label: entry.n })
   }
-  for (const [cls, label] of pending) choices.set(cls, { cls, label, pending: true })
   return [...choices.values()]
+}
+
+// 거래소에서 실제 제공하는 유형 중에만 고른다. 방패·플라스크는 검색할 때에만 묶음으로 보낸다.
+export function categoryForClass(cls, categories, game = 'poe2') {
+  if (!cls) return null
+  const { classByCategory, groupCategory } = classTables(game)
+  const group = own(groupCategory, cls)
+  return Object.keys(categories ?? {}).find((id) => own(classByCategory, id) === cls) ??
+    (group && Object.hasOwn(categories ?? {}, group) ? group : null)
 }
 
 /** @returns {string|null} modifiers 파일명, 부위를 특정할 수 없으면 null */
@@ -244,8 +246,6 @@ export function classFromBaseName(name, baseMap, game) {
   // PoE1 스킬 군 주얼 세 베이스는 PoB 클래스가 일반 주얼(Jewels)이다 — 영문 이름으로 가른다(속성 풀이 전혀 다르다)
   if (game === 'poe1' && Array.isArray(entry) && / Cluster Jewel$/.test(entry[0] ?? '')) return 'ClusterJewel'
   const pobClass = Array.isArray(entry) ? entry[1] : null
-  // 덫은 베이스 이름표에 먼저 실렸다. 실제 속성 파일을 검증하는 빌드 대응표에는 아직 넣지 않는다.
-  if (pobClass === 'Traps' && isPendingWeapon('Trap', game)) return 'Trap'
   return pobClass ? own(classTables(game).byPobClass, pobClass) : null
 }
 

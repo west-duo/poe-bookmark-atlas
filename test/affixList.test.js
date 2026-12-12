@@ -298,7 +298,8 @@ describe('실제 데이터 PoE1 — statAffixes.poe1 와 statTiers.poe1 이 같�
   it('거래소 유형이 없는 플라스크 넷만 게임 표기 이름(n)을 싣는다', () => {
     const named = Object.fromEntries(Object.entries(poe1Affixes).filter(([, e]) => e.n).map(([c, e]) => [c, e.n]))
     expect(named).toEqual({ LifeFlask: '생명력 플라스크', ManaFlask: '마나 플라스크', HybridFlask: '하이브리드 플라스크', UtilityFlask: '특수 플라스크' })
-    expect(Object.values(realAffixes).some((e) => e.n)).toBe(false) // PoE2 는 모두 거래소 유형 이름을 쓴다
+    const shields = Object.fromEntries(Object.entries(realAffixes).filter(([, e]) => e.n).map(([c, e]) => [c, e.n]))
+    expect(shields).toEqual({ CrestShield: '문양 방패', TowerShield: '거대 방패', Targe: '타지' })
   })
 
   it('장갑 목록 — 실제 PoE1 속성이 접두·접미로 뜬다', () => {

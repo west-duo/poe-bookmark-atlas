@@ -44,7 +44,8 @@ const SKIP_FILES = new Set(['Map.json'])
 // 게임별로 더 뺄 파일 — 낚싯대는 속성 목록에 둘 까닭이 없다(사용자 결정 2026-11-16).
 // (PoE1 주얼 두 파일은 v2026.11.15 까지 아틀라스 속성이 들어 있어 뺐다 — v2026.11.16 에서 추출기 도메인 번호가 고쳐져 되살렸다)
 // (팅크는 v2026.12.05 판에 새로 생겨 잠시 뺐다가 같은 날 화면 처리 — 접사 한도 1·플라스크 묶음 — 와 함께 되살렸다)
-const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json']) }
+// PoE2 1.0: 동전과 심연 주얼은 현재 거래소에 전용 유형이 없다. 관련 없는 유형을 넣지 않는다.
+const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json']), poe2: new Set(['AssassinCoin.json', 'AbyssJewel.json']) }
 // 거래소 한국어 목록이 로컬 능력치에 붙이는 표시(영문 「(Local)」)
 export { LOCAL_MARK } // 정본은 src/lib/modLineMatch.js
 
@@ -509,7 +510,7 @@ async function main() {
         ...(!categoryOfClass[cls] && data.className?.kr ? { n: data.className.kr } : {}),
       }
       // 문구가 같은 거래소 id 쌍 — 실측으로 매물이 없는 쪽을 목록에서 뺀다(scripts/trade-twins.<game>.json)
-      const twins = pruneTradeTwins(entry, { category: categoryOfClass[cls] ?? null, rules: twinRules, textOf })
+      const twins = pruneTradeTwins(entry, { game, category: categoryOfClass[cls] ?? tables.groupCategory[cls] ?? null, rules: twinRules, textOf })
       for (const d of twins.dropped) { twinDropped.push(`${cls} ${d}`); delete byStat[d] } // 티어 표도 같은 id 집합을 지킨다
       for (const u of twins.unresolved) twinUnresolved.push(`${cls} ${u}`)
       affixes[cls] = entry
@@ -539,9 +540,9 @@ async function main() {
   // 버린 것을 조용히 넘기지 않는다 — 이 목록이 곧 '정규화 규칙을 손봐야 하는 자리'다.
   for (const line of [...new Set(ambiguous)]) console.log(`      ${line}`)
   console.log(`  문구가 같은 id 쌍에서 목록에서 뺀 것 : ${twinDropped.length}`)
-  // 새 쌍이 생기면 두 줄이 그대로 보인다 — 조용히 넘기지 않고 알린다(갱신 방법은 trade-twins 파일의 how_to_refresh)
+  // 실측 전까지 보류한 능력치도 보고한다(갱신 방법은 trade-twins 파일의 how_to_refresh).
   if (twinUnresolved.length) {
-    console.log(`  ⚠ 문구가 같은데 실측이 없는 id 쌍 ${twinUnresolved.length}건 — 속성 목록에 두 줄로 보인다:`)
+    console.log(`  ⚠ 문구가 같은데 실측이 없는 id 쌍 ${twinUnresolved.length}건 — ${game === 'poe2' ? '비고정·훼손된 동명 조건은 보류, 그 외는 유지' : '중복 유지'}:`)
     for (const line of twinUnresolved) console.log(`      ${line}`)
   }
   console.log(`${Object.keys(table).length} 부위 · ${statCount} 능력치 · gzip ${(gzipSync(json).length / 1024).toFixed(1)}KB`)
@@ -699,10 +700,10 @@ export function basesOf(data, poolMods) {
  * (PoE1 플라스크 넷은 유형이 `flask` 하나라 category 가 없다)에 쓴다. 더 긴 scope 가 있으면 그쪽이 이긴다.
  *
  * @param {object} entry statAffixes 의 한 부위 {p,s,c,x,e,d,a,m,b}
- * @param {{category:string|null, rules:Array<{scope:string,keep:string,drop:string}>, textOf:Map<string,string>}} ctx
+ * @param {{game?:'poe1'|'poe2', category:string|null, rules:Array<{scope:string,keep:string,drop:string}>, textOf:Map<string,string>}} ctx
  * @returns {{dropped:string[], unresolved:string[]}}
  */
-export function pruneTradeTwins(entry, { category, rules, textOf }) {
+export function pruneTradeTwins(entry, { game, category, rules, textOf }) {
   const pools = [[...(entry.p ?? []), ...(entry.s ?? [])]]
   for (const key of ['x', 'e', 'd', 'a']) if (entry[key]) pools.push(Object.keys(entry[key]))
   for (const m of entry.m ?? []) pools.push(Object.keys(m.x ?? {}))
@@ -725,13 +726,21 @@ export function pruneTradeTwins(entry, { category, rules, textOf }) {
         .sort((a, b) => b.scope.length - a.scope.length)
       const best = matched[0]
       if (best) for (const r of matched) if (r.scope === best.scope) drop.add(r.drop)
-      if (group.filter((id) => !drop.has(id)).length > 1) unresolved.add(`${text} → ${group.join(' | ')}`)
+      if (group.filter((id) => !drop.has(id)).length > 1) {
+        unresolved.add(`${text} → ${group.join(' | ')}`)
+        // PoE2 1.0 치명타 확률·주문 피해 등은 같은 표기로 서로 다른 거래소 조건을 가리킨다.
+        // 실측 없이 사다리를 복제하면 잘못된 조건이 들어간다. 스킬 부여와 PoE1은 기존 동작을 유지한다.
+        if (game === 'poe2' && group.every(id => id.startsWith('explicit.') || id.startsWith('desecrated.'))) {
+          for (const id of group) drop.add(id)
+        }
+      }
     }
   }
   if (drop.size) {
     const keep = (id) => !drop.has(id)
     if (entry.p) entry.p = entry.p.filter(keep)
     if (entry.s) entry.s = entry.s.filter(keep)
+    if (game === 'poe2' && entry.h) entry.h = entry.h.filter(h => h.ids.every(keep))
     for (const key of ['c', 'x', 'e', 'd', 'a']) if (entry[key]) for (const id of drop) delete entry[key][id]
     for (const m of entry.m ?? []) for (const id of drop) delete m.x?.[id]
     for (const b of entry.b ?? []) for (const k of Object.keys(b.k ?? {})) b.k[k] = b.k[k].filter(keep)

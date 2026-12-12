@@ -24,7 +24,7 @@ import { attachTierChips, rowStatText } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
 import { readLiveTypeFilters } from './typeFilterDom.js'
 import { applyLiveTypeFilters, holdWhileAmbiguous } from '../lib/liveTypeFilters.js'
-import { affixClassChoices, classFromQuery, classTables, isPendingWeapon } from '../lib/itemClass.js'
+import { affixClassChoices, classFromQuery, categoryForClass } from '../lib/itemClass.js'
 import { normalizeTradeText } from '../lib/statTextNorm.js'
 import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowTitles, AFFIX_CHIP_ICON } from './affix-picker.js'
 import { affixListFor, basesFor } from '../lib/affixList.js'
@@ -625,7 +625,7 @@ function pobEnsureStyle() {
   .ba-affix-slot.is-on { background: rgba(167,139,250,0.26) !important; box-shadow: inset 0 0 0 1.5px rgba(196,181,253,0.85); color: #fff !important; }
   .ba-affix-slot:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
   @media (prefers-reduced-motion: reduce) { .ba-affix-slot:active { transform: none; } }
-  /* 좁은 창에서는 장비 영역을 다음 줄에 놓고, 장비창 안에서 스크롤해 네 준비중 칸까지 읽을 수 있게 한다. */
+  /* 좁은 창에서는 장비 영역을 다음 줄에 놓고, 장비창 안에서 스크롤해 모든 칸을 읽을 수 있게 한다. */
   @media (max-width: 940px) {
     .ba-affix-doll-body { grid-template-columns: auto auto; grid-template-areas: "weapon center" "offhand center" "bottom bottom";
       justify-content: center; }
@@ -1005,7 +1005,24 @@ function pobEnsureStyle() {
   @media (prefers-reduced-motion: reduce) { .ba-uq-observe-btn:active { transform: none; } }
   .ba-uq-observe-msg { font-size: 12px; color: #a39fbb; }
   .ba-uq-sec[data-kind="o"] .ba-uq-sec-title { color: #f0a870; }
+  @media (max-width: 600px) {
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-head {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; height: auto; min-height: 42px;
+      padding-block: 8px !important;
+    }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-name { line-height: 1.2; word-break: keep-all; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-meta { grid-column: 1; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-toggle { grid-column: 2; grid-row: 1 / span 2; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-desc { grid-column: 1 / -1; }
+  }
   @media (max-width: 760px) {
+    /* 좁은 폭에서 접미어 열이 접두어의 T1 버튼을 가리지 않도록 접두어 다음에 접미어를 놓는다. */
+    .ba-affix-pop[data-game="poe2"] .ba-affix-sidegrid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-sidegrid > .ba-affix-srccol { padding: 2px 0 0; border-left: 0; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-tail,
+    .ba-affix-pop[data-game="poe2"] .ba-affix-controls { flex-wrap: wrap; max-width: 100%; justify-content: flex-end; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-tierbox { min-width: 0; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-tiers { flex-wrap: wrap; }
     .ba-affix-pop[data-mode="unique"] .ba-affix-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; }
     .ba-affix-pop[data-mode="unique"] .ba-affix-titles { grid-column: 1 / -1; }
     .ba-affix-pop[data-mode="unique"] .ba-affix-search { width: 100%; }
@@ -1503,7 +1520,7 @@ async function openAffixesFor(group, btn) {
   if (tierBaseMapLoading) await tierBaseMapLoading
   const ctx = tierContext()
   // 표에 목록이 없는 부위(PoE1 주얼 — 게임 데이터 결함으로 뺐다)는 「고르세요」 안내 대신 장비창을 펼친 채 연다
-  const itemClass = ctx.itemClass && !isPendingWeapon(ctx.itemClass, game) && affixTable[ctx.itemClass] ? ctx.itemClass : null
+  const itemClass = ctx.itemClass && affixTable[ctx.itemClass] ? ctx.itemClass : null
   const { ilvlMax } = ctx
   const existingIds = groupRowTitles(group)
     .map((title) => index.get(normalizeTradeText(rowStatText(title))))
@@ -1568,9 +1585,7 @@ function typeFiltersFor(classes, pageClass) {
   const list = Array.isArray(classes) ? classes : []
   const only = list.length === 1 ? list[0] : null
   if (only && only !== pageClass) {
-    const { classByCategory, groupCategory } = classTables(game)
-    const category = Object.keys(filterMap.options?.category ?? {}).find((id) => classByCategory[id] === only) ??
-      (groupCategory[only] && Object.hasOwn(filterMap.options?.category ?? {}, groupCategory[only]) ? groupCategory[only] : undefined)
+    const category = categoryForClass(only, filterMap.options?.category, game)
     if (category) out.category = category
   }
   return out

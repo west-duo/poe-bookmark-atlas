@@ -20,8 +20,8 @@ describe('verifyClassBridge — 부위 대응표 양방향 검증', () => {
     const bad = { ...bridge, Charms: 'Ring' }
     expect(verifyClassBridge(bad, modFiles, pobClasses).join(' ')).toMatch(/Charms/)
   })
-  it('실제 대응표는 32행이다', () => {
-    expect(Object.keys(MOD_FILE_BY_POB_CLASS)).toHaveLength(32)
+  it('1.0 대응표는 덫과 분리된 방패 세 종류를 포함한 35행이다', () => {
+    expect(Object.keys(MOD_FILE_BY_POB_CLASS)).toHaveLength(35)
   })
 })
 
@@ -230,6 +230,20 @@ describe('pruneTradeTwins — 문구가 같은 거래소 id 쌍', () => {
     const bow = entry()
     pruneTradeTwins(bow, { category: 'weapon.bow', rules, textOf })
     expect(bow.p).toEqual(['explicit.a2', 'explicit.life'])
+  })
+
+  it('PoE2 동명 능력치는 임의로 고르지 않고 모두 보류한다 — 실측으로 가린 쌍·스킬 부여·다른 능력치는 유지', () => {
+    const bow = entry()
+    bow.h = [{ ids: ['explicit.s2', 'explicit.life'] }, { ids: ['explicit.a2', 'explicit.life'] }]
+    bow.m.push({ key: 'skill', x: { 'skill.a': {}, 'skill.b': {} } })
+    const labels = new Map([...textOf, ['skill.a', '점멸'], ['skill.b', '점멸']])
+    const r = pruneTradeTwins(bow, { game: 'poe2', category: 'weapon.bow', rules, textOf: labels })
+    expect(r.unresolved).toHaveLength(2)
+    expect(r.dropped.sort()).toEqual(['explicit.a1', 'explicit.s1', 'explicit.s2'])
+    expect(bow.p).toEqual(['explicit.a2', 'explicit.life'])
+    expect(bow.m[0].x).toEqual({})
+    expect(bow.m[1].x).toEqual({ 'skill.a': {}, 'skill.b': {} })
+    expect(bow.h).toEqual([{ ids: ['explicit.a2', 'explicit.life'] }])
   })
 
   it('더 좁은 scope 가 이기고, 실측이 없는 쌍은 그대로 두고 보고한다', () => {
