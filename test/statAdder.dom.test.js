@@ -87,6 +87,26 @@ function typeGroup({ category = null, rarity = null } = {}) {
 }
 
 describe('stat-adder — 유형 필터 맞추기', () => {
+  it('동전 베이스를 검색칸에서 찾은 경우에만 이전 장비 유형을 해제한다', async () => {
+    const { store } = fakePage([{ type: 'and', token: 'gtype001' }])
+    const calls = typeGroup({ category: 'armour.gloves' })
+    const el = document.createElement('div')
+    el.className = 'search-select'
+    const entries = []
+    el.__vue__ = { $el: el, options: [{ entries }], $store: store, setCurrentItem: item => Object.assign(store.state.persistent, item) }
+    document.body.appendChild(el)
+    const type = '프로스페로의 동전'
+    for (const id of ['missing', 'found']) {
+      const reply = nextReply(id)
+      send({ ...req(id, 'gtype001', []), item: { name: '', type } })
+      expect((await reply).named).toBe(id === 'found')
+      if (id === 'missing') expect(calls).toEqual([])
+      entries.push({ type })
+    }
+    expect(store.state.persistent.type).toBe(type)
+    expect(calls).toEqual([['category', { option: null }]])
+  })
+
   it('아이템 유형은 다르면 바꾸고, 희귀도는 비어 있을 때만 채운다', async () => {
     fakePage([{ type: 'and', token: 'gtype001' }])
     const calls = typeGroup({ category: 'armour.gloves' })

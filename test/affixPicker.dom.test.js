@@ -3,6 +3,9 @@
 // 그룹 마크업은 2026-09-15 라이브 거래소에서 떠온 구조를 줄인 것이다(.filter-group > header/body, 추가 줄은 .filter.filter-padded).
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { affixListFor } from '../src/lib/affixList.js'
+import affixes from '../src/lib/statAffixes.poe2.json'
+import table from '../src/lib/statTiers.poe2.json'
 import { affixClassChoices } from '../src/lib/itemClass.js'
 import {
   attachAffixButtons, openAffixPopover, closeAffixPopover, groupToken, groupLabel, groupRowTitles,
@@ -558,6 +561,21 @@ describe('openAffixPopover', () => {
     }
     const rowsOf = (el, text) => [...el.querySelectorAll('.ba-affix-row')].filter((r) => r.querySelector('.ba-affix-name').textContent === text)
 
+    it.each(['범위', '일괄'])('동전 접두에서 같은 조건의 접미로 전환하면 접미 수치와 후보 그룹을 사용한다 (%s)', async how => {
+      const id = 'explicit.stat_712554801'
+      const text = '플레이어의 징표 스킬의 효과 #% 증가'
+      const coinList = affixListFor({ table, affixes, itemClass: 'AssassinCoin', statMap: { [id]: text } })
+      const onAdd = vi.fn()
+      const { el } = open({ list: coinList, currentClass: 'AssassinCoin', onAdd })
+      const [prefix, suffix] = rowsOf(el, text)
+      prefix.querySelector('.ba-affix-pill').click()
+      expect(suffix.querySelector('.ba-affix-twin').textContent).toBe('다른 줄 값')
+      if (how === '범위') suffix.querySelector('.ba-affix-pill').click()
+      else suffix.closest('.ba-affix-srccol').querySelector('.ba-affix-bulk--col').click()
+      el.querySelector('.ba-affix-add').click()
+      expect(onAdd.mock.calls[0][0]).toEqual([{ id, value: { min: 25, max: 30 }, role: 'or:suffix' }])
+    })
+
     it('기본·에센스의 같은 조건은 함께 체크되고 한 번만 넣는다 — 값은 마지막에 고른 줄, 훼손된은 따로', async () => {
       const onAdd = vi.fn(async () => {})
       const { el } = open({ list: twinList, onAdd })
@@ -649,38 +667,28 @@ describe('openAffixPopover', () => {
   })
 
   describe('장비창 모양 유형 선택', () => {
-    it.each(['normal', 'unique'])('%s 모드에서 준비중 칸은 속성 목록이나 검색 조건을 열지 않는다', (startMode) => {
-      const classes = affixClassChoices({ 'weapon.bow': '활' }, {
-        Bow: {}, Crossbow: { n: '석궁' }, Spear: { n: '창' }, One_Hand_Mace: { n: '한손 철퇴' },
-        Two_Hand_Mace: { n: '양손 철퇴' }, Warstaff: { n: '육척봉' }, Talisman: { n: '부적' },
-      }, 'poe2')
-      const listForClass = vi.fn(() => list)
-      const onAddUnique = vi.fn()
-      const uniques = { u: [{ n: '미래의 단검', b: '단검', c: 'Dagger' }, { n: '시험 활', b: '활', c: 'Bow' }] }
-      const { el } = open({ classes, startMode, listForClass, uniques, onAddUnique })
-      const hands = [...el.querySelectorAll('[data-sub="martial"] fieldset')]
-      expect(hands.map((hand) => hand.querySelector('legend').textContent)).toEqual(['한손 무기', '양손 무기'])
-      expect(hands.map((hand) => [...hand.querySelectorAll('button')].map((b) => b.dataset.cls))).toEqual([
-        ['Spear', 'One_Hand_Mace', 'Dagger', 'One_Hand_Sword'],
-        ['Bow', 'Crossbow', 'Trap', 'Two_Hand_Mace', 'Two_Hand_Sword', 'Warstaff', 'Talisman'],
-      ])
-      const slots = [...el.querySelectorAll('.ba-affix-slot:disabled')]
-      expect(slots.map((s) => s.querySelector('span').textContent).sort()).toEqual(['한손 검', '양손 검', '단검', '덫'].sort())
-      for (const slot of slots) {
-        expect(slot.querySelector('small').textContent).toBe('준비중')
-        slot.click()
+    it.each([
+      ['weapon.onesword', 'One_Hand_Sword', '한손검', 'explicit.stat_210067635', '공격 속도 #% 증가(특정)'],
+      ['weapon.twosword', 'Two_Hand_Sword', '양손검', 'explicit.stat_210067635', '공격 속도 #% 증가(특정)'],
+      ['weapon.dagger', 'Dagger', '단검', 'explicit.stat_4085211790', '음영 제한 #'],
+      ['weapon.trap', 'TrapTool', '덫', 'explicit.stat_1010044143', '덫 제한 #'],
+    ])('%s 슬롯에서 실제 1.0 접두어·접미어를 나눠 넣는다', (category, cls, label, suffixId, suffix) => {
+      const prefixId = 'explicit.stat_1509134228'
+      const statMap = { [prefixId]: '물리 피해 #% 증가', [suffixId]: suffix }
+      const classes = affixClassChoices({ [category]: label, 'weapon.bow': '활' }, affixes)
+      const listForClass = (itemClass) => affixListFor({ table, affixes, itemClass, statMap })
+      const onAdd = vi.fn()
+      const { el } = open({ classes, currentClass: null, listForClass, onAdd })
+      const slot = el.querySelector('.is-weapon .ba-affix-slot[data-cls="' + cls + '"]')
+      expect(slot.disabled).toBe(false)
+      slot.click()
+      for (const name of ['물리 피해', suffix.split(' #')[0]]) {
+        const row = [...el.querySelectorAll('.ba-affix-row')].find(r => r.textContent.includes(name))
+        row.querySelector('.ba-affix-check').click()
       }
-      expect(listForClass).not.toHaveBeenCalled()
-      expect(el.querySelector('.ba-affix-slot.is-on')).toBeNull()
-      if (startMode === 'unique') {
-        const search = el.querySelector('.ba-affix-search-input')
-        search.value = '미래의 단검'
-        search.dispatchEvent(new Event('input'))
-        expect(el.querySelector('.ba-uq-name')).toBeNull()
-        expect(el.querySelector('.ba-affix-add').disabled).toBe(true)
-      }
-      el.querySelector('.ba-affix-slot[data-cls="Bow"]').click()
-      expect(el.querySelector('.ba-affix-slot.is-on').dataset.cls).toBe('Bow')
+      el.querySelector('.ba-affix-add').click()
+      expect(onAdd.mock.calls[0][0].map(p => [p.id, p.role])).toEqual([[prefixId, 'or:prefix'], [suffixId, 'or:suffix']])
+      expect(onAdd.mock.calls[0][1].classes).toEqual([cls])
     })
     const all = [
       'Bow', 'Spear', 'Wand', 'Helmet', 'Amulet', 'Ring', 'Body_Armour', 'Gloves', 'Boots', 'Belt',

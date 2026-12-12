@@ -4,6 +4,12 @@ import affixes from '../src/lib/statAffixes.poe2.json'
 import { lineState, lineRange, findUniques, createPreparedUniqueFinder, cleanLineValue, uniqueCorruptionLines, uniqueMiscFilters } from '../src/lib/uniqueList.js'
 
 // 실제 표(uniqueMods.poe2.json)의 줄로 고정한다 — 고르기 규칙이 틀려도 화면은 조용히 틀린 조건을 넣는다.
+it('1.0 고유 단검을 이름과 속성으로 찾고 냉기 피해를 거래소 조건으로 잇는다', () => {
+  const [item] = findUniques(table, '겨울의 추위 냉기 피해', 'Dagger')
+  expect(item).toMatchObject({ n: '겨울의 추위', b: '유리 단도', c: 'Dagger' })
+  expect(item.f.find(l => l.id === 'explicit.stat_1037193709').v).toEqual([[8, 10], [15, 18]])
+})
+
 const greed = table.u.find((e) => e.n === '탐욕의 포옹')
 
 it('필수 타락만 타락 매물로 제한하고 후보 타락은 기존 제외 조건만 푼다', () => {

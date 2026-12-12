@@ -64,6 +64,13 @@ export function affixListFor({ table, affixes, itemClass, statMap, ilvlMax = nul
     return out
   }
   const out = { status: 'ok', prefix: build(lists.p, 'prefix'), suffix: build(lists.s, 'suffix') }
+  // 동전에서 같은 거래소 조건이 접두·접미에 다른 범위로 붙는다.
+  if (lists.extraSuffix) {
+    out.suffix.push(...specialItems(lists.extraSuffix, 'normal', { statMap, ilvlMax, have }))
+    for (const item of [...out.prefix, ...out.suffix]) {
+      if (own(lists.extraSuffix, item.id)) item.dualSide = true
+    }
+  }
   // 하이브리드 — 따로 모으지 않고 같은 접두·접미 열에 넣는다(종류 묶음이 제자리에 둔다 — 사용자 결정 2026-09-23)
   for (const it of hybridItems(lists.h, { statMap, ilvlMax, have, allowed: allowedIn('n') })) out[it.source].push(it)
   const bySide = (items) => ({ prefix: items.filter((it) => it.source === 'prefix'), suffix: items.filter((it) => it.source === 'suffix') })

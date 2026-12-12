@@ -5,6 +5,13 @@ import realAffixes from '../src/lib/statAffixes.poe2.json'
 import poe1Table from '../src/lib/statTiers.poe1.json'
 import poe1Affixes from '../src/lib/statAffixes.poe1.json'
 
+it('동전의 징표 스킬 효과는 같은 검색 조건이어도 접두와 접미 범위가 다르다', () => {
+  const id = 'explicit.stat_712554801'
+  const list = affixListFor({ table: realTable, affixes: realAffixes, itemClass: 'AssassinCoin', statMap: { [id]: '플레이어의 징표 스킬의 효과 #% 증가' } })
+  expect(affixFilterValue(list.prefix[0], 0)).toEqual({ min: 15, max: 35 })
+  expect(affixFilterValue(list.suffix[0], 0)).toEqual({ min: 25, max: 30 })
+})
+
 const table = {
   Gloves: {
     'stat.life': [{ t: 1, l: 60, v: [[120, 149]] }, { t: 2, l: 54, v: [[100, 119]] }, { t: 3, l: 46, v: [[85, 99]] }, { t: 4, l: 38, v: [[70, 84]] }],
@@ -295,10 +302,11 @@ describe('실제 데이터 PoE1 — statAffixes.poe1 와 statTiers.poe1 이 같�
     for (const id of ids) expect(id).toMatch(/^implicit\./)
   })
 
-  it('거래소 유형이 없는 플라스크 넷만 게임 표기 이름(n)을 싣는다', () => {
+  it('거래소 유형이 없는 플라스크·방패·동전은 게임 표기 이름(n)을 싣는다', () => {
     const named = Object.fromEntries(Object.entries(poe1Affixes).filter(([, e]) => e.n).map(([c, e]) => [c, e.n]))
     expect(named).toEqual({ LifeFlask: '생명력 플라스크', ManaFlask: '마나 플라스크', HybridFlask: '하이브리드 플라스크', UtilityFlask: '특수 플라스크' })
-    expect(Object.values(realAffixes).some((e) => e.n)).toBe(false) // PoE2 는 모두 거래소 유형 이름을 쓴다
+    const named2 = Object.fromEntries(Object.entries(realAffixes).filter(([, e]) => e.n).map(([c, e]) => [c, e.n]))
+    expect(named2).toEqual({ AssassinCoin: '프로스페로의 동전', CrestShield: '문양 방패', TowerShield: '거대 방패', Targe: '타지' })
   })
 
   it('장갑 목록 — 실제 PoE1 속성이 접두·접미로 뜬다', () => {

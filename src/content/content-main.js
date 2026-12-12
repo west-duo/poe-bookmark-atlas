@@ -24,7 +24,7 @@ import { attachTierChips, rowStatText } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
 import { readLiveTypeFilters } from './typeFilterDom.js'
 import { applyLiveTypeFilters, holdWhileAmbiguous } from '../lib/liveTypeFilters.js'
-import { affixClassChoices, classFromQuery, classTables, isPendingWeapon } from '../lib/itemClass.js'
+import { affixClassChoices, classFromQuery, categoryForClass } from '../lib/itemClass.js'
 import { normalizeTradeText } from '../lib/statTextNorm.js'
 import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowTitles, AFFIX_CHIP_ICON } from './affix-picker.js'
 import { affixListFor, basesFor } from '../lib/affixList.js'
@@ -547,7 +547,7 @@ function pobEnsureStyle() {
   .ba-affix-doll:not(.has-current) .ba-affix-doll-bar-current { color: #77728f; font-weight: 500; }
   .ba-affix-doll-bar-toggle { margin-left: auto; height: 26px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px;
     font: 600 11.5px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #cfc8e6; background: rgba(255,255,255,0.08); transition: background .15s ease, color .15s ease; }
-  /* 양옆 열을 1fr 로 같게 두어 가운데 인형(방어구)이 창 한가운데에 온다 — 무기 영역(3열)이 보조 영역(2열)보다 넓어 치우쳤었다(2026-09-16). */
+  /* 양옆 열을 1fr 로 같게 두어 가운데 인형(방어구)이 창 한가운데에 온다 — 무기 영역(3~4열)이 보조 영역(2열)보다 넓어 치우쳤었다(2026-09-16). */
   .ba-affix-doll-body { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "weapon center offhand" "bottom bottom bottom";
     align-items: start; gap: 10px 16px; padding: 2px 14px 14px; max-height: 48vh; overflow-y: auto; }
   .ba-affix-doll-body[hidden] { display: none; }
@@ -581,6 +581,10 @@ function pobEnsureStyle() {
     font: 600 11.5px/1.3 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; }
   .ba-affix-doll-slots { display: flex; flex-wrap: wrap; gap: 5px; }
   .is-weapon .ba-affix-doll-slots { display: grid; grid-template-columns: repeat(3, 80px); grid-auto-rows: minmax(52px, auto); }
+  @media (min-width: 1200px) {
+    .ba-affix-pop[data-game="poe2"] .is-weapon [data-sub="martial"] .ba-affix-doll-slots { grid-template-columns: repeat(4, 80px); }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-doll-body { max-height: 55vh; }
+  }
   .is-offhand > .ba-affix-doll-slots { display: grid; grid-template-columns: repeat(2, 80px); grid-auto-rows: minmax(60px, auto); }
   /* 가운데 「방어구」 — 게임 장비창 모양. 투구·갑옷·허리띠 같은 너비, 장갑·허리띠·장화 한 줄 같은 높이,
      목걸이는 갑옷 윗선 · 반지는 갑옷 아랫선(사용자 요청 2026-09-16) */
@@ -625,7 +629,7 @@ function pobEnsureStyle() {
   .ba-affix-slot.is-on { background: rgba(167,139,250,0.26) !important; box-shadow: inset 0 0 0 1.5px rgba(196,181,253,0.85); color: #fff !important; }
   .ba-affix-slot:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
   @media (prefers-reduced-motion: reduce) { .ba-affix-slot:active { transform: none; } }
-  /* 좁은 창에서는 장비 영역을 다음 줄에 놓고, 장비창 안에서 스크롤해 네 준비중 칸까지 읽을 수 있게 한다. */
+  /* 좁은 창에서는 장비 영역을 다음 줄에 놓고, 장비창 안에서 스크롤해 모든 칸을 읽을 수 있게 한다. */
   @media (max-width: 940px) {
     .ba-affix-doll-body { grid-template-columns: auto auto; grid-template-areas: "weapon center" "offhand center" "bottom bottom";
       justify-content: center; }
@@ -1005,7 +1009,24 @@ function pobEnsureStyle() {
   @media (prefers-reduced-motion: reduce) { .ba-uq-observe-btn:active { transform: none; } }
   .ba-uq-observe-msg { font-size: 12px; color: #a39fbb; }
   .ba-uq-sec[data-kind="o"] .ba-uq-sec-title { color: #f0a870; }
+  @media (max-width: 600px) {
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-head {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; height: auto; min-height: 42px;
+      padding-block: 8px !important;
+    }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-name { line-height: 1.2; word-break: keep-all; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-meta { grid-column: 1; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-toggle { grid-column: 2; grid-row: 1 / span 2; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-band-desc { grid-column: 1 / -1; }
+  }
   @media (max-width: 760px) {
+    /* 좁은 폭에서 접미어 열이 접두어의 T1 버튼을 가리지 않도록 접두어 다음에 접미어를 놓는다. */
+    .ba-affix-pop[data-game="poe2"] .ba-affix-sidegrid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-sidegrid > .ba-affix-srccol { padding: 2px 0 0; border-left: 0; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-tail,
+    .ba-affix-pop[data-game="poe2"] .ba-affix-controls { flex-wrap: wrap; max-width: 100%; justify-content: flex-end; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-tierbox { min-width: 0; }
+    .ba-affix-pop[data-game="poe2"] .ba-affix-tiers { flex-wrap: wrap; }
     .ba-affix-pop[data-mode="unique"] .ba-affix-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; }
     .ba-affix-pop[data-mode="unique"] .ba-affix-titles { grid-column: 1 / -1; }
     .ba-affix-pop[data-mode="unique"] .ba-affix-search { width: 100%; }
@@ -1503,7 +1524,7 @@ async function openAffixesFor(group, btn) {
   if (tierBaseMapLoading) await tierBaseMapLoading
   const ctx = tierContext()
   // 표에 목록이 없는 부위(PoE1 주얼 — 게임 데이터 결함으로 뺐다)는 「고르세요」 안내 대신 장비창을 펼친 채 연다
-  const itemClass = ctx.itemClass && !isPendingWeapon(ctx.itemClass, game) && affixTable[ctx.itemClass] ? ctx.itemClass : null
+  const itemClass = ctx.itemClass && affixTable[ctx.itemClass] ? ctx.itemClass : null
   const { ilvlMax } = ctx
   const existingIds = groupRowTitles(group)
     .map((title) => index.get(normalizeTradeText(rowStatText(title))))
@@ -1525,9 +1546,12 @@ async function openAffixesFor(group, btn) {
     onPrefs: saveAffixPrefs,
     onAdd: async (picks, meta) => {
       const typeFilters = typeFiltersFor(meta?.classes, itemClass)
-      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin)
+      // 동전은 유형 옵션이 없어 검색칸의 베이스를 고른다. 여러 부위가 섞이면 그대로 둔다.
+      const coin = game === 'poe2' && meta?.classes?.length === 1 && meta.classes[0] === 'AssassinCoin' ? affixTable.AssassinCoin : null
+      const item = coin ? { name: '', type: location.hostname === 'www.pathofexile.com' ? coin.en : coin.n } : null
+      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item })
       LOG('속성 목록 — 넣기', JSON.stringify({ added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], error: res.error ?? null }))
-      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, orMin: meta?.orMin }, label))
+      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin }, label))
     },
     // 고유 — 지금 검색이 고유 검색(희귀도 고유이거나 이름 지정)이면 고유 모드로 연다
     uniques: uniqueTable,
@@ -1568,9 +1592,7 @@ function typeFiltersFor(classes, pageClass) {
   const list = Array.isArray(classes) ? classes : []
   const only = list.length === 1 ? list[0] : null
   if (only && only !== pageClass) {
-    const { classByCategory, groupCategory } = classTables(game)
-    const category = Object.keys(filterMap.options?.category ?? {}).find((id) => classByCategory[id] === only) ??
-      (groupCategory[only] && Object.hasOwn(filterMap.options?.category ?? {}, groupCategory[only]) ? groupCategory[only] : undefined)
+    const category = categoryForClass(only, filterMap.options?.category, game)
     if (category) out.category = category
   }
   return out
@@ -1626,8 +1648,9 @@ function addResultMessage(res, label) {
   if (typed.includes('rarity')) changed.push(res?.typeFilters?.rarity === 'unique' ? '희귀도 「고유」' : '희귀도 「모든 비고유」')
   if (changed.length) parts.push(`유형 필터도 맞췄어요 — ${changed.join(' · ')}.`)
   // 고유 모드 — 아이템 검색칸. 거래소 검색칸 선택지에 없으면(새 고유·이름이 바뀐 고유) 직접 골라 달라고 한다
-  if (res?.item?.name) {
-    parts.push(res.named ? `아이템 검색칸도 맞췄어요 — 「${res.item.name}」.` : `아이템 검색칸에서 「${res.item.name}」 선택지를 찾지 못했어요 — 직접 골라 주세요.`)
+  const itemLabel = res?.item?.name || res?.item?.type
+  if (itemLabel) {
+    parts.push(res.named ? `아이템 검색칸도 맞췄어요 — 「${itemLabel}」.` : `아이템 검색칸에서 「${itemLabel}」 선택지를 찾지 못했어요 — 직접 골라 주세요.`)
   }
   if (res?.misc && res.error) {
     parts.push('모든 속성을 넣지 못해 기타 필터는 기존 설정으로 뒀어요.')

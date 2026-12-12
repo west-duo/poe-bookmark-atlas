@@ -21,13 +21,17 @@ const ICON = {
   Belt: 'M3 10h18v4H3zM10 8.5h4v7h-4z',
   Ring: 'M12 20a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM10 4.5 12 2.5l2 2-2 3z',
   Amulet: 'M6 3c0 5 3 8 6 9 3-1 6-4 6-9M12 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  TowerShield: 'M4 4h16v14l-8 3-8-3zM12 4v17',
+  CrestShield: 'M12 2l8 4v6l-4 6-4 3-4-3-4-6V6zM8 10l4-3 4 3-4 4z',
+  Targe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12M18 6 6 18',
   Shield: 'M12 3l7 3v6c0 5-3 8-7 9-4-1-7-4-7-9V6z',
   Buckler: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   Focus: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2v3M12 19v3M2 12h3M19 12h3',
   Quiver: 'M8 9h8v12H8zM10 9V3M14 9V4M9 5l1-2 1 2M13 6l1-2 1 2',
   Bow: 'M7 3c8 3 8 15 0 18M7 3v18M4 12h12',
   Crossbow: 'M4 9c5-3 11-3 16 0M12 6v15M9 21h6M4 9l8 4 8-4',
-  Trap: 'M3 17h18M4 8l1 6 4 3h6l4-3 1-6-4 4-1-4-3 5-3-5-1 4z',
+  AssassinCoin: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6l4 6-4 6-4-6z',
+  TrapTool: 'M3 17h18M4 8l1 6 4 3h6l4-3 1-6-4 4-1-4-3 5-3-5-1 4z',
   Spear: 'M4 20 16 8M16 8l4-5-5 1z',
   Warstaff: 'M5 21 19 3M7 17l2 2M15 5l2 2',
   One_Hand_Mace: 'M5 19l7-7M15 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
@@ -69,12 +73,12 @@ export const DOLL_LAYOUT = {
   weapon: [
     { key: 'martial', title: '무도 무기', groups: [
       { label: '한손 무기', classes: ['Spear', 'One_Hand_Mace', 'Claw', 'Dagger', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword', 'One_Hand_Axe', 'Flail'] },
-      { label: '양손 무기', classes: ['Bow', 'Crossbow', 'Trap', 'Two_Hand_Mace', 'Two_Hand_Sword', 'Two_Hand_Axe', 'Warstaff', 'Talisman'] },
+      { label: '양손 무기', classes: ['Bow', 'Crossbow', 'TrapTool', 'Two_Hand_Mace', 'Two_Hand_Sword', 'Two_Hand_Axe', 'Warstaff', 'Talisman'] },
     ] },
     // 룬 단검(PoE1)은 시전자 무기로 둔다 — 마법봉·셉터와 같은 주문 계열 속성이 붙는다
     { key: 'caster', title: '마법 무기', groups: [{ classes: ['Wand', 'Sceptre', 'Rune_Dagger', 'Staff'] }] },
   ],
-  offhand: ['Shield', 'Buckler', 'Focus', 'Quiver'],
+  offhand: ['Shield', 'TowerShield', 'CrestShield', 'Targe', 'Buckler', 'Focus', 'Quiver'],
   // 방어구 영역 칸 — 자리는 CSS grid-area(data-area)로 정한다. kind 'jewellery' 는 장신구 테두리로 구분한다.
   // 반지는 한 칸만 둔다(두 칸이 같은 유형이라 헷갈린다, 사용자 결정 2026-09-16).
   armour: [
@@ -86,7 +90,7 @@ export const DOLL_LAYOUT = {
   flask: ['LifeFlask', 'ManaFlask', 'HybridFlask', 'UtilityFlask', 'Tincture'],
   jewel: ['Jewel', 'AbyssJewel', 'ClusterJewel'],
   // 기타 — 유물 뒤에 이 배치에 없는 새 유형이 붙는다
-  other: ['Relic', 'TowerAugmentation'],
+  other: ['Relic', 'TowerAugmentation', 'AssassinCoin'],
 }
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -103,7 +107,7 @@ function icon(doc, cls) {
 /**
  * 장비창 모양 유형 선택기를 만든다.
  * @param {Document} doc
- * @param {Array<{cls:string,label:string,pending?:boolean}>} classes 장비창에 보일 유형. 준비중인 칸은 선택할 수 없다.
+ * @param {Array<{cls:string,label:string}>} classes 장비창에 보일 유형.
  * @param {{onPick:(cls:string)=>void, game?:'poe1'|'poe2'}} ctx  game — PoE1 에는 호신부가 없어 플라스크 영역 이름이 다르다
  * @returns {{el:HTMLElement, buttons:HTMLButtonElement[], setCurrent:(cls:string|null)=>void, setOpen:(open:boolean)=>void, isOpen:()=>boolean}}
  */
@@ -128,15 +132,8 @@ export function buildTypeDoll(doc, classes, { onPick, game = 'poe2' }) {
     label.textContent = short
     if (short !== c.label) b.title = c.label
     b.append(icon(doc, cls), label)
-    if (c.pending) {
-      b.disabled = true
-      const status = doc.createElement('small')
-      status.textContent = '준비중'
-      b.appendChild(status)
-    } else {
-      b.addEventListener('click', () => onPick(cls))
-      buttons.push(b)
-    }
+    b.addEventListener('click', () => onPick(cls))
+    buttons.push(b)
     return b
   }
   // 영역 제목은 칩이다 — 영역마다 색이 달라 무기·방어구·보조 … 가 한눈에 갈린다(사용자 요청 2026-09-16)

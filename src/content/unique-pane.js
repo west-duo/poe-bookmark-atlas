@@ -12,7 +12,6 @@ import { createPreparedUniqueFinder, lineState, lineRange, cleanLineValue, uniqu
 import { fuzzyAlternatives, createFuzzyScorer } from '../lib/fuzzySearch.js'
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
-import { isPendingWeapon } from '../lib/itemClass.js'
 import { groupByCategory } from '../lib/affixCategory.js'
 import { createAffixBand, el } from './affix-picker-dom.js'
 import vaalOrbIcon from '../icons/vaal-cultivation-orb.png'
@@ -38,16 +37,13 @@ const ROLE_TIP = {
  * @param {{table:{u:object[]}, onChange:()=>void, observe?:Function, game?:string, corruptionForUnique?:(entry:object)=>object[]}} args
  */
 export function createUniquePane(doc, { table, onChange, observe = null, game = 'poe2', corruptionForUnique }) {
-  // 이름 검색은 장비창을 거치지 않는다. 준비중 무기의 고유도 선택 가능한 결과에서 뺀다.
-  const availableTable = game === 'poe2' && Array.isArray(table?.u)
-    ? { u: table.u.filter((e) => !isPendingWeapon(e.c, game)) } : table
   const W = mutationWords(game) // 바알 함양(PoE2) · 삿된(PoE1)
   const corruptionCache = new WeakMap()
   function corruptionLines(entry) {
     if (!corruptionCache.has(entry)) corruptionCache.set(entry, corruptionForUnique(entry) ?? [])
     return corruptionCache.get(entry)
   }
-  const uniqueFinder = createPreparedUniqueFinder(availableTable, W.short, corruptionForUnique && corruptionLines)
+  const uniqueFinder = createPreparedUniqueFinder(table, W.short, corruptionForUnique && corruptionLines)
   const root = el(doc, 'div', 'ba-uq')
   const listEl = el(doc, 'div', 'ba-uq-list')
   listEl.setAttribute('role', 'listbox')

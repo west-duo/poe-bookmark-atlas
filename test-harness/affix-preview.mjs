@@ -9,7 +9,7 @@ import { affixListFor } from '../src/lib/affixList.js'
 import { uniqueCorruptionLines } from '../src/lib/uniqueList.js'
 import { buildStatMap } from '../src/lib/statMap.js'
 import { openAffixPopover } from '../src/content/affix-picker.js'
-import { affixClassChoices, isPendingWeapon } from '../src/lib/itemClass.js'
+import { affixClassChoices } from '../src/lib/itemClass.js'
 import poe2Affixes from '../src/lib/statAffixes.poe2.json'
 import poe2Table from '../src/lib/statTiers.poe2.json'
 import poe1Affixes from '../src/lib/statAffixes.poe1.json'
@@ -29,8 +29,7 @@ const affixes = game === 'poe1' ? poe1Affixes : poe2Affixes
 const table = game === 'poe1' ? poe1Table : poe2Table
 const uniques = game === 'poe1' ? poe1Uniques : poe2Uniques
 const api = game === 'poe1' ? 'trade' : 'trade2'
-const initialClass = params.get('class') || 'Amulet'
-const cls = isPendingWeapon(initialClass, game) ? null : initialClass
+const cls = params.get('class') || 'Amulet'
 // ?mode=unique 로 고유 모드로 연다
 const startMode = params.get('mode') === 'unique' ? 'unique' : 'normal'
 const log = document.getElementById('log')

@@ -208,6 +208,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const doc = anchor.ownerDocument
   const scrim = el(doc, 'div', 'ba-affix-scrim')
   const pop = el(doc, 'div', AFFIX_POP_CLASS)
+  pop.dataset.game = game
   pop.setAttribute('role', 'dialog')
   pop.setAttribute('aria-modal', 'true')
   pop.setAttribute('aria-label', `${title}에 속성 넣기`)
@@ -607,7 +608,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
    * 개수 그룹을 정하는 출처(접두·접미 …) — 같은 조건이 띠마다 접두·접미가 다르면(PoE1 일반 풀 ↔ 영향력·에센스 띠 36건)
    * 목록에서 처음 나오는 줄(기본 띠가 먼저다)의 것으로 고정한다. 마지막에 누른 줄을 따르면 누른 순서로 그룹이 바뀐다.
    */
-  const sideOf = (item) => (allAffixItems(current.list).find((it) => it.id === item.id && it.source) ?? item).source
+  const sideOf = (item) => item.dualSide ? item.source : (allAffixItems(current.list).find((it) => it.id === item.id && it.source) ?? item).source
   const setRow = (r, pick) => {
     if (pick === undefined) selected.delete(keyOf(r.item))
     else {
@@ -646,6 +647,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const defaultPick = (item) => ({ index: item.single && item.choices.length ? 0 : -1, role: item.hybrid ? 'and' : DEFAULT_ROLE })
   /** 줄이 속한 띠 이름 — 「같은 조건」 안내에 쓴다. */
   const poolLabel = (item) => {
+    if (item.dualSide) return SOURCE_LABEL[item.source]
     if (!item.pool || item.pool === 'normal') return '기본'
     return SPECIAL_POOLS.find((p) => p.pool === item.pool)?.label
       ?? (current.list?.mechanics ?? []).find((m) => m.pool === item.pool)?.label ?? item.pool
@@ -657,7 +659,10 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const bulkTargets = (list) => list.filter((r) => !r.item.have && !r.row.hidden && !r.item.hybrid)
   const bulkIsOn = (list) => {
     const targets = bulkTargets(list)
-    return targets.length > 0 && targets.every((r) => selected.get(keyOf(r.item))?.role === 'or')
+    return targets.length > 0 && targets.every((r) => {
+      const pick = selected.get(keyOf(r.item))
+      return pick?.role === 'or' && (!r.item.dualSide || pick.item.source === r.item.source)
+    })
   }
   const toggleBulk = (list) => {
     const targets = bulkTargets(list)
@@ -668,7 +673,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     for (const r of targets) {
       const key = keyOf(r.item)
       const prev = selected.get(key)
-      if (on) { if (prev?.role === 'or') selected.delete(key) } else if (prev) {
+      if (on) { if (prev?.role === 'or') selected.delete(key) } else if (prev && (!r.item.dualSide || prev.item.source === r.item.source)) {
         selected.set(key, { ...prev, role: 'or' }) // 같은 조건을 다른 줄에서 이미 골랐으면 그 값을 그대로 둔다
       } else {
         selected.set(key, { index: defaultPick(r.item).index, role: 'or', item: r.item, side: sideOf(r.item), pos: posOf(r.item), batch: classOrder.get(clsKey), cls: current.cls })
@@ -1077,7 +1082,7 @@ function buildRow(doc, item, { setRow, defaultPick, selected, showSource, twins 
     // 같은 거래소 조건이 다른 띠에도 있다 — 한 곳만 고르면 된다. 다른 줄에서 값을 골랐으면 칩이 그 줄 이름으로 바뀐다.
     const twin = el(doc, 'span', 'ba-affix-twin', `같은 조건 ${twins.length + 1}곳`)
     twin.dataset.base = twin.textContent
-    twin.dataset.tip = `${twins.join(' · ')} 띠에도 있는 같은 거래소 조건이에요\n한 줄을 고르면 모두 함께 체크되고, 거래소에는 한 번만 들어가요\n값(티어)은 마지막에 값을 고른 줄의 것이 들어가요${item.source === 'prefix' || item.source === 'suffix' ? '\n후보의 접두어·접미어 그룹은 목록에서 먼저 나오는 줄을 따라요' : ''}`
+    twin.dataset.tip = `${twins.join(' · ')} 띠에도 있는 같은 거래소 조건이에요\n한 줄을 고르면 모두 함께 체크되고, 거래소에는 한 번만 들어가요\n값(티어)은 마지막에 값을 고른 줄의 것이 들어가요${item.dualSide ? '\n후보 그룹은 마지막에 고른 접두 또는 접미를 따라요' : item.source === 'prefix' || item.source === 'suffix' ? '\n후보의 접두어·접미어 그룹은 목록에서 먼저 나오는 줄을 따라요' : ''}`
     twin.dataset.baseTip = twin.dataset.tip
     bindPageTip(twin, { placement: 'below' })
     twinSlot.appendChild(twin)
@@ -1130,7 +1135,7 @@ function buildRow(doc, item, { setRow, defaultPick, selected, showSource, twins 
         pill.addEventListener('click', (e) => {
           e.preventDefault()
           const now = current()
-          setRow(r, { role: now.role, index: selected.has(keyOf(item)) && now.index === i ? -1 : i })
+          setRow(r, { role: now.role, index: selected.get(keyOf(item))?.item === item && now.index === i ? -1 : i })
         })
         r.pills.push(pill)
         seg.appendChild(pill)

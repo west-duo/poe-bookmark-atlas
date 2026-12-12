@@ -98,13 +98,13 @@
     if (!group || !Array.isArray(group.filters)) return typed
     const current = (id) => group.state && group.state.filters && group.state.filters[id] && group.state.filters[id].option
     const choose = (id, option, onlyWhenEmpty) => {
-      if (typeof option !== 'string') return
+      if (typeof option !== 'string' && !(id === 'category' && option === null)) return
       const index = group.filters.findIndex((f) => f && f.id === id)
       const filter = group.filters[index]
       const options = filter && filter.option && Array.isArray(filter.option.options) ? filter.option.options : []
       if (index < 0 || !options.some((o) => o && o.id === option)) return
       const now = current(id)
-      if (now === option || (onlyWhenEmpty && now != null)) return
+      if ((now ?? null) === option || (onlyWhenEmpty && now != null)) return
       group.updateFilter(index, { option })
       typed.push(id)
     }
@@ -114,7 +114,7 @@
   }
 
   /**
-   * 아이템 검색칸에 고유를 넣는다. 넣었으면 true.
+   * 아이템 검색칸에 고유 또는 베이스를 넣는다. 넣었으면 true.
    * 선택지는 검색칸(multiselect.search-select)의 목록에서 찾는다 — 목록에 없는 이름을 스토어에 넣으면 거래소가 모르는 검색이 된다.
    */
   function applyItem(wanted) {
@@ -124,7 +124,7 @@
     const select = all.find((v) => v.$el && v.$el.classList && v.$el.classList.contains('search-select') && Array.isArray(v.options))
     if (!root || !select) return false
     const entries = select.options.flatMap((g) => (g && Array.isArray(g.entries) ? g.entries : []))
-    const same = entries.filter((e) => e && e.name === wanted.name && e.type === wanted.type)
+    const same = entries.filter((e) => e && (e.name ?? '') === wanted.name && e.type === wanted.type)
     const entry = same.find((e) => !e.disc) || same[0]
     if (!entry) return false
     const now = root.$store.state && root.$store.state.persistent
@@ -205,7 +205,8 @@
       if (!home) return reply('no-group')
       // 유형을 먼저 정한다 — 능력치 행이 생길 때 티어 칩이 새 유형 기준으로 뜬다
       try { named = applyItem(d.item) } catch (_) { named = false }
-      try { typed = applyTypeFilters(d.typeFilters) } catch (_) { typed = [] }
+      // 베이스 선택에 성공했을 때만 이전 장비 유형을 '모두'로 돌린다.
+      try { typed = applyTypeFilters(named && d.item?.name === '' ? { ...d.typeFilters, category: null } : d.typeFilters) } catch (_) { typed = [] }
 
       // 역할별 대상 그룹 — 필요할 때 한 번만 정한다(같은 요청에서 「필수」 여럿이 새 그룹 하나로 모이게).
       const targets = new Map()

@@ -1,6 +1,7 @@
 // 고유 아이템 속성 표 생성 — 고유 아이템마다 붙는 속성(고정·기본·바알 함양)과 거래소 조건 id 를 잇는다.
 //
 // 실행: node scripts/build-unique-table.mjs [--game poe2|poe1] [--fetch-pages] [--list <html>] [--stats <json>] [--items <json>] [--min-match 85]
+//   PoE2 --extend <기존 표>는 거래소에 남아 있는 기존 항목과 무작위 풀을 보존하면서 신규 고유를 추가한다.
 //   PoE1 은 같은 저자의 poedb.tw(kr) 목록을 읽는다(사용자 결정 2026-11-16) — 카드 마크업이 poe2db 와 같다. 캐시 scripts/.cache/poedb/
 //
 // 왜 poe2db 인가: 게임 파일(GGPK)에는 고유 전용 속성의 정의(문구·범위)는 있지만 **어느 고유에 붙는지 잇는 정보가 없다**
@@ -847,7 +848,34 @@ async function main() {
       allCards.push({ name: card.name, base: v.base, corrupted: card.corrupted, implicit: v.implicit, explicit: v.explicit, slug })
     }
   }
+  // 1.0 목록에서 빠진 고유는 개별 카드 또는 lock 판 게임 데이터로 보충한다.
+  // 이름과 베이스는 반드시 거래소에서 가져온다. 유산·룬숙련 등 변형에 기본판 속성을 복사하지 않는다.
+  const extend = game === 'poe2' && arg('--extend', null)
+  const previous = extend ? JSON.parse(readFileSync(extend, 'utf8')).u : []
+  if (extend) {
+    const pages = {
+      '푸른혀': 'Bluetongue', '춤추는 수도승': 'The_Dancing_Dervish',
+      '시간에 잊힌 존재': 'Forgotten_By_Time', '기억된 이야기들': 'The_Remembered_Tales', '반신의 미덕': 'Demigods_Virtue',
+    }
+    const root = resolveLockedGameDataRoot({ startDir: here })
+    const uniques = JSON.parse(readFileSync(join(root, game, 'uniques/json/uniques.json'), 'utf8'))
+    const blocks = mods => (mods ?? []).map(m => m.lines.flatMap(l => l.text?.kr
+      ? [l.text.kr.replace(/(\d+(?:\.\d+)?)~(\d+(?:\.\d+)?)/g, '($1-$2)')] : [])).filter(lines => lines.length)
+    const known = new Set([...previous.map(e => e.n + '\u0000' + e.b), ...allCards.map(c => c.name + '\u0000' + c.base)])
+    for (const g of items.result) for (const { name, type: base, flags, disc } of g.entries) {
+      if (!flags?.unique || !name || known.has(name + '\u0000' + base) || name === '윈드리퍼' || disc || name === '미완성' || /^룬(?:숙련|벼림) /.test(base)) continue
+      const slug = Object.hasOwn(pages, name) ? pages[name] : null
+      const variant = slug && pageVariants(readFileSync(join(PAGES, slug + '.html'), 'utf8'), name).find(v => v.base === base)
+      const mods = uniques.find(e => e.name.kr === name)?.mods
+      const card = cards.find(c => c.name.replaceAll(' ', '') === name.replaceAll(' ', '') && c.base === base)
+      allCards.push({ implicit: blocks(mods?.implicits), explicit: blocks(mods?.explicits), ...(variant ?? card), name, base })
+    }
+    // 거래소의 윈드리퍼는 대궁이다. 이중날개 활의 기본 속성은 가져오지 않는다.
+    const wind = cards.find(c => c.name === '윈드리퍼')
+    if (wind && wind.base !== '대궁' && tradeUniques.has('윈드리퍼\u0000대궁')) allCards.push({ ...wind, base: '대궁', implicit: [] })
+  }
   for (const card of allCards) {
+    if (extend && !tradeUniques.has(`${card.name}\u0000${card.base}`)) continue
     const c = classOfBase(card.base, baseMap, affixes, game)
     if (!c) noClass.add(card.base)
     if (!tradeUniques.has(`${card.name}\u0000${card.base}`)) notInTrade.push(`${card.name} (${card.base})`)
@@ -875,7 +903,7 @@ async function main() {
     if (cult && !cult.partial) {
       const mf = linesOf(cult.explicit, explicitIndex, pool, { hidden: 0 })
       const same = mf.length === f.length && mf.every((l) => f.some((x) => x.t === l.t))
-      if (!same) { entry.mf = mf; mfDiffers.push(card.name) }
+      if (!same && mf.length) { entry.mf = mf; mfDiffers.push(card.name) }
     }
     if (PAGE?.length) {
       const how = PAGE_USED.page ? 'slot' : applyUnusedPage(entry, PAGE, { indexes, explicitIndex, pool, desecrated: false })
@@ -886,6 +914,15 @@ async function main() {
     const got = obs ? applyObserved(entry, obs, { entries: allEntries, regular, names }) : null
     if (got && (got.sibling.length || got.slot.length || got.extra || got.filled)) observedReport.push(`${card.name}: 형제 ${got.sibling.join(' · ') || 0} / 자리 ${got.slot.join(',') || 0} / 채움 ${got.filled} / 매물 속성 ${got.extra}`)
     u.push(entry)
+  }
+  if (extend) {
+    const byKey = new Map(u.map(e => [e.n + '\u0000' + e.b, e]))
+    for (const entry of previous) {
+      const key = entry.n + '\u0000' + entry.b
+      // 이전 표의 속성은 보존하되 방패처럼 분리된 부위는 현재 베이스로 다시 연결한다.
+      if (tradeUniques.has(key)) byKey.set(key, { ...entry, c: classOfBase(entry.b, baseMap, affixes, game) ?? entry.c })
+    }
+    u.splice(0, u.length, ...byKey.values())
   }
   const koNames = koreanizePoolNames(u, names)
   console.log(`풀 이름 한국어로: ${koNames}줄`)
