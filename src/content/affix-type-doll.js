@@ -30,6 +30,7 @@ const ICON = {
   Quiver: 'M8 9h8v12H8zM10 9V3M14 9V4M9 5l1-2 1 2M13 6l1-2 1 2',
   Bow: 'M7 3c8 3 8 15 0 18M7 3v18M4 12h12',
   Crossbow: 'M4 9c5-3 11-3 16 0M12 6v15M9 21h6M4 9l8 4 8-4',
+  AssassinCoin: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6l4 6-4 6-4-6z',
   TrapTool: 'M3 17h18M4 8l1 6 4 3h6l4-3 1-6-4 4-1-4-3 5-3-5-1 4z',
   Spear: 'M4 20 16 8M16 8l4-5-5 1z',
   Warstaff: 'M5 21 19 3M7 17l2 2M15 5l2 2',
@@ -89,7 +90,7 @@ export const DOLL_LAYOUT = {
   flask: ['LifeFlask', 'ManaFlask', 'HybridFlask', 'UtilityFlask', 'Tincture'],
   jewel: ['Jewel', 'AbyssJewel', 'ClusterJewel'],
   // 기타 — 유물 뒤에 이 배치에 없는 새 유형이 붙는다
-  other: ['Relic', 'TowerAugmentation'],
+  other: ['Relic', 'TowerAugmentation', 'AssassinCoin'],
 }
 
 const NS = 'http://www.w3.org/2000/svg'

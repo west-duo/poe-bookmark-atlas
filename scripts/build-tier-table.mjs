@@ -44,8 +44,8 @@ const SKIP_FILES = new Set(['Map.json'])
 // 게임별로 더 뺄 파일 — 낚싯대는 속성 목록에 둘 까닭이 없다(사용자 결정 2026-11-16).
 // (PoE1 주얼 두 파일은 v2026.11.15 까지 아틀라스 속성이 들어 있어 뺐다 — v2026.11.16 에서 추출기 도메인 번호가 고쳐져 되살렸다)
 // (팅크는 v2026.12.05 판에 새로 생겨 잠시 뺐다가 같은 날 화면 처리 — 접사 한도 1·플라스크 묶음 — 와 함께 되살렸다)
-// PoE2 1.0: 동전과 심연 주얼은 현재 거래소에 전용 유형이 없다. 관련 없는 유형을 넣지 않는다.
-const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json']), poe2: new Set(['AssassinCoin.json', 'AbyssJewel.json']) }
+// PoE2 1.0: 심연 주얼은 현재 거래소에 전용 유형이 없다. 관련 없는 유형을 넣지 않는다.
+const SKIP_FILES_BY_GAME = { poe1: new Set(['FishingRod.json']), poe2: new Set(['AbyssJewel.json']) }
 // 거래소 한국어 목록이 로컬 능력치에 붙이는 표시(영문 「(Local)」)
 export { LOCAL_MARK } // 정본은 src/lib/modLineMatch.js
 
@@ -225,7 +225,7 @@ function isUnscaled(mod) {
 // 거래소 칸 단위가 화면 단위임은 PoE1 에서 실측했다(handoff 2026-11-16). PoE2 는 아직 재지 않아 종전대로 뺀다.
 const SCALE_SHOWN_GAMES = new Set(['poe1'])
 // 값 칸 없는 조건을 「수치 없는 속성」 띠로 싣는 게임 — PoE1 스킬 군 주얼의 특출 패시브가 전부 이 모양이다(사용자 요청 2026-11-16).
-// PoE2 는 그런 조건이 5개뿐이라 종전대로 뺀다.
+// PoE2는 동전만 별도로 포함한다.
 const FLAG_POOL_GAMES = new Set(['poe1'])
 const SHOWN_DIVISOR = [[/_permyriad(_|$)/, 100], [/_(per_minute|every_minute)(_|$)/, 60]]
 
@@ -347,6 +347,8 @@ async function main() {
     const cls = file.replace('.json', '')
     const data = readModPool(join(modDir, file), modRecords, cls)
     if (SCALE_SHOWN_GAMES.has(game)) scaleShownUnits(data)
+    // 동전은 전용 거래소 유형이 없어서 실제 베이스 이름으로 검색한다.
+    const coin = game === 'poe2' && cls === 'AssassinCoin'
     const families = new Map()
     const classTrade = GROUP_BY_CLASS[cls] === SANCTUM_GROUP ? { index: sanctumIndex, valueless: sanctumValueless } : { index: tradeIndex, valueless }
     for (const affix of ['prefix', 'suffix']) {
@@ -367,7 +369,7 @@ async function main() {
           const statNames = found.lines.map((line) => line.stats?.[0]?.stat ?? '')
           families.set(key, { cands: found.cands, rows: [], inferred: found.inferred, affix, statNames, modIds: [] })
         }
-        families.get(key).rows.push({ ilvl: mod.tier, byLine: rangesByLine(mod, found.lines) })
+        families.get(key).rows.push({ ilvl: coin && mod.tier === 0 ? 1 : mod.tier, byLine: rangesByLine(mod, found.lines) })
         families.get(key).modIds.push(mod.id)
       }
     }
@@ -376,6 +378,7 @@ async function main() {
     const affixById = {}
     const categoryById = {}
     const modIdsById = {} // 표에 실린 사다리를 만든 모드들 — 베이스별 목록(bases)을 모드 id 에서 능력치 id 로 옮기는 데 쓴다
+    const coinSuffix = {} // 접두와 거래소 ID가 같은 동전 접미도 별도 범위로 보존한다.
     const flagById = {} // 값 칸이 없는 조건(「○○ 패시브 스킬 1개 추가」) — FLAG_POOL_GAMES 면 따로 띠로 싣는다
     const manualById = {} // 같은 요구 레벨에 값이 둘이라 사다리를 못 만든 조건 — FLAG_POOL_GAMES 면 「값 직접 입력」 띠로 싣는다
     // flag·manual 띠의 능력치 → 모드 id — 베이스 거름(basesOf)이 이 띠도 일반 풀의 베이스별 모드로 거르게 한다.
@@ -384,6 +387,15 @@ async function main() {
     const manualMods = {}
     const addMods = (into, id, modIds) => { into[id] = [...new Set([...(into[id] ?? []), ...modIds])] }
     for (const { cands, rows, inferred, affix, statNames, modIds } of families.values()) {
+      // 동전 접두는 같은 요구 레벨에 두 범위가 겹친다. 연속인 단일 수치만 합쳐 가짜 티어를 만들지 않는다.
+      if (coin && affix === 'prefix' && rows.length === 2 && rows[0].ilvl === rows[1].ilvl &&
+          rows.every(r => r.byLine.length === 1 && r.byLine[0].length === 1)) {
+        const [[lo, hi], [lo2, hi2]] = rows.map(r => r.byLine[0][0])
+        if (lo <= hi2 && lo2 <= hi) {
+          rows[0].byLine = [[[Math.min(lo, lo2), Math.max(hi, hi2)]]]
+          rows.pop()
+        }
+      }
       if (hasValueConflict(rows)) {
         conflicts++
         // PoE1 스킬 군 주얼: 일반판과 소형판(…Small) 모드가 같은 요구 레벨에 다른 값이다(힘 [6,8] ↔ [12,14]) — 데이터에 베이스가 없어
@@ -408,6 +420,10 @@ async function main() {
             skippedValueless++
             flagById[id] ??= { c: affixCategoryOf(statNames[lineIndex], cls), o: 1 }
             addMods(flagMods, id, modIds)
+            continue
+          }
+          if (coin && affix === 'suffix' && affixById[id] === 'prefix') {
+            coinSuffix[id] = { k: 's', c: affixCategoryOf(statNames[lineIndex], cls), r: tiers }
             continue
           }
           if (preferLadder(byStat[id], inferredById[id], tiers, inferred)) {
@@ -479,14 +495,14 @@ async function main() {
     // 수치 없는 속성 — 스킬 군 주얼 특출 패시브(「파괴의 요원 패시브 스킬 1개 추가」 291개) 같은 조건. 붙어 있기만 하면 걸린다.
     // 티어 표에는 싣지 않는다(사다리가 없다). 값을 열어 둔 한 흐름(o·f)으로 그린다 — 스킬 부여 띠와 같은 모양이다.
     for (const id of Object.keys(byStat)) delete manualById[id] // 다른 계열에서 사다리를 얻은 조건은 일반 열에 있다
-    if (FLAG_POOL_GAMES.has(game) && Object.keys(manualById).length) {
+    if ((coin || FLAG_POOL_GAMES.has(game)) && Object.keys(manualById).length) {
       mechanics.push({ key: 'manual', n: '베이스마다 수치가 달라 티어를 정하지 않았어요 — 값은 거래소 칸에 직접 넣어요', t: '값을 직접 넣는 속성', f: 1, x: manualById })
       poolMods.manual = manualMods
       specialCounts.manual ??= { total: 0, matched: 0 }
       specialCounts.manual.total += Object.keys(manualById).length
       specialCounts.manual.matched += Object.keys(manualById).length
     }
-    if (FLAG_POOL_GAMES.has(game) && Object.keys(flagById).length) {
+    if ((coin || FLAG_POOL_GAMES.has(game)) && Object.keys(flagById).length) {
       mechanics.push({ key: 'flag', n: '수치 없이 붙는 속성 — 붙어 있기만 하면 걸려요', t: '수치 없는 속성', f: 1, x: flagById })
       poolMods.flag = flagMods
       specialCounts.flag ??= { total: 0, matched: 0 }
@@ -501,18 +517,22 @@ async function main() {
     if (Object.keys(byStat).length) {
       table[cls] = byStat
       const bases = basesOf(data, poolMods)
+      const coinBases = coin ? Object.entries(baseMap).filter(([, [, type]]) => type === 'Coin') : []
+      if (coin && coinBases.length !== 1) throw new Error('동전 베이스 이름을 하나로 정할 수 없습니다')
       const entry = {
         ...affixListsOf(Object.keys(byStat), affixById), c: categoryById, ...special,
         ...(hybrids.length ? { h: hybrids } : {}),
         ...(mechanics.length ? { m: mechanics } : {}),
         ...(bases.length ? { b: bases } : {}),
         // 거래소 유형 드롭다운에 이 부위 하나만 고르는 항목이 없으면(PoE1 플라스크) 칩 이름을 게임 표기로 싣는다(§30)
-        ...(!categoryOfClass[cls] && data.className?.kr ? { n: data.className.kr } : {}),
+        ...(coin ? { n: coinBases[0][0], en: coinBases[0][1][0] } : !categoryOfClass[cls] && data.className?.kr ? { n: data.className.kr } : {}),
       }
       // 문구가 같은 거래소 id 쌍 — 실측으로 매물이 없는 쪽을 목록에서 뺀다(scripts/trade-twins.<game>.json)
       const twins = pruneTradeTwins(entry, { game, category: categoryOfClass[cls] ?? tables.groupCategory[cls] ?? null, rules: twinRules, textOf })
       for (const d of twins.dropped) { twinDropped.push(`${cls} ${d}`); delete byStat[d] } // 티어 표도 같은 id 집합을 지킨다
       for (const u of twins.unresolved) twinUnresolved.push(`${cls} ${u}`)
+      for (const id of Object.keys(coinSuffix)) if (!byStat[id]) delete coinSuffix[id]
+      if (Object.keys(coinSuffix).length) entry.extraSuffix = coinSuffix
       affixes[cls] = entry
     }
   }

@@ -66,6 +66,7 @@ export const MOD_FILE_BY_POB_CLASS = {
   'Gloves': 'Gloves',
   'Helmets': 'Helmet',
   'Traps': 'TrapTool',
+  'Coin': 'AssassinCoin',
   'Tower Shields': 'TowerShield',
   'Crest Shields': 'CrestShield',
   'Targes': 'Targe',

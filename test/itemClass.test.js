@@ -14,7 +14,7 @@ const newWeapons = [
 ]
 it.each(newWeapons)('PoE2 1.0 %s — 목록과 베이스에서 같은 유형을 찾고 검색 조건으로 되돌린다', (category, cls, label, base) => {
   const categories = { [category]: label, 'weapon.claw': '클로' }
-  expect(affixClassChoices(categories, affixes2, 'poe2')).toEqual([{ cls, label }])
+  expect(affixClassChoices(categories, affixes2, 'poe2')).toEqual([{ cls, label }, { cls: 'AssassinCoin', label: '프로스페로의 동전' }])
   expect(classFromCategory(category, 'poe2')).toBe(cls)
   expect(classFromQuery({ type: base }, baseMap2, 'poe2')).toBe(cls)
   expect(categoryForClass(cls, categories, 'poe2')).toBe(category)
@@ -33,7 +33,7 @@ it('PoE2 1.0 방패는 베이스별로 구분하고 거래소로 넣을 때만 �
   const shields = ['CrestShield', 'Targe', 'TowerShield']
   expect(classFromCategory('armour.shield', 'poe2')).toBeNull()
   expect(classFromCategory('armour.shield', 'poe1')).toBe('Shield')
-  expect(affixClassChoices(categories, affixes2).map(c => c.cls).sort()).toEqual(shields)
+  expect(affixClassChoices(categories, affixes2).map(c => c.cls).sort()).toEqual(['AssassinCoin', ...shields])
   const entries = uniques2.u.filter(e => shields.includes(e.c))
   expect(entries.length).toBeGreaterThanOrEqual(20)
   expect(uniques2.u.some(e => e.c === 'Shield')).toBe(false)

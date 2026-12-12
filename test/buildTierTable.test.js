@@ -20,8 +20,8 @@ describe('verifyClassBridge — 부위 대응표 양방향 검증', () => {
     const bad = { ...bridge, Charms: 'Ring' }
     expect(verifyClassBridge(bad, modFiles, pobClasses).join(' ')).toMatch(/Charms/)
   })
-  it('1.0 대응표는 덫과 분리된 방패 세 종류를 포함한 35행이다', () => {
-    expect(Object.keys(MOD_FILE_BY_POB_CLASS)).toHaveLength(35)
+  it('1.0 대응표는 덫·방패 세 종류·동전을 포함한 36행이다', () => {
+    expect(Object.keys(MOD_FILE_BY_POB_CLASS)).toHaveLength(36)
   })
 })
 
