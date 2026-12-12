@@ -919,7 +919,8 @@ async function main() {
     const byKey = new Map(u.map(e => [e.n + '\u0000' + e.b, e]))
     for (const entry of previous) {
       const key = entry.n + '\u0000' + entry.b
-      if (tradeUniques.has(key)) byKey.set(key, entry)
+      // 이전 표의 속성은 보존하되 방패처럼 분리된 부위는 현재 베이스로 다시 연결한다.
+      if (tradeUniques.has(key)) byKey.set(key, { ...entry, c: classOfBase(entry.b, baseMap, affixes, game) ?? entry.c })
     }
     u.splice(0, u.length, ...byKey.values())
   }

@@ -561,6 +561,21 @@ describe('openAffixPopover', () => {
     }
     const rowsOf = (el, text) => [...el.querySelectorAll('.ba-affix-row')].filter((r) => r.querySelector('.ba-affix-name').textContent === text)
 
+    it.each(['범위', '일괄'])('동전 접두에서 같은 조건의 접미로 전환하면 접미 수치와 후보 그룹을 사용한다 (%s)', async how => {
+      const id = 'explicit.stat_712554801'
+      const text = '플레이어의 징표 스킬의 효과 #% 증가'
+      const coinList = affixListFor({ table, affixes, itemClass: 'AssassinCoin', statMap: { [id]: text } })
+      const onAdd = vi.fn()
+      const { el } = open({ list: coinList, currentClass: 'AssassinCoin', onAdd })
+      const [prefix, suffix] = rowsOf(el, text)
+      prefix.querySelector('.ba-affix-pill').click()
+      expect(suffix.querySelector('.ba-affix-twin').textContent).toBe('다른 줄 값')
+      if (how === '범위') suffix.querySelector('.ba-affix-pill').click()
+      else suffix.closest('.ba-affix-srccol').querySelector('.ba-affix-bulk--col').click()
+      el.querySelector('.ba-affix-add').click()
+      expect(onAdd.mock.calls[0][0]).toEqual([{ id, value: { min: 25, max: 30 }, role: 'or:suffix' }])
+    })
+
     it('기본·에센스의 같은 조건은 함께 체크되고 한 번만 넣는다 — 값은 마지막에 고른 줄, 훼손된은 따로', async () => {
       const onAdd = vi.fn(async () => {})
       const { el } = open({ list: twinList, onAdd })
