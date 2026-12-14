@@ -16,6 +16,7 @@ import cafeIcon from '../../icons/naver_cafe_logo.webp'
 import ytIcon from '../../icons/yt_icon_rgb.png'
 import discordIcon from '../../icons/icon_clyde_white_RGB.png'
 import logoIcon from '../../icons/icon128.png'
+import { PRICE_DEFAULT_KEY, PRICE_DEFAULT_CHOICES, normalizePriceDefault } from '../../lib/priceDefault.js'
 
 // 로고·소셜 로고 — content script(ISOLATED)라 확장 URL로 해석
 const logoUrl = chrome.runtime.getURL(logoIcon)
@@ -199,6 +200,7 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     if (activeTourLayout) activeTourLayout() // 투어 중 폭을 바꾸면 카드·스포트라이트도 따라온다
   }
   let affixEmphasisOn = true // 속성 목록 하단 안내·선택 요약 강조 (uiAffixEmphasis, 기본 켬 — content-main 이 창을 열 때 읽는다)
+  let priceDefault = null // 새 검색의 「즉시 구입 가격」 화폐 기본값 (uiPriceCurrency, 기본 null = 거래소 기본 — price-default.js 가 실제 동작 담당, PoE2 전용)
   let fuzzyOn = true // 거래소 필터칸 "~" 퍼지 접두사 강제 (uiFuzzyPrefix, 기본 켬 — fuzzyPrefix.js가 실제 동작 담당)
   // 펼쳤을 때 페이지 콘텐츠를 패널 반대쪽으로 밀어 자리를 확보(도킹) → 검색 영역과 겹침 방지. 좌/우 배치에 따라 방향 반전.
   // 폭 드래그 중인가 — 이 동안에는 폭에 물린 전환을 전부 끈다.
@@ -402,7 +404,8 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
   setTimeout(settled, 400) // 정본이 영영 안 와도(컨텍스트 무효화 등) 반드시 푼다 — 실패해도 '애니메이션 없음'뿐
   applyWidth(cached ? cached.width : panelW)
   try {
-    chrome.storage.local.get(['uiCollapsed', 'uiPanelSide', 'uiFuzzyPrefix', 'uiPanelWidth', 'uiBriefView', 'uiHeadCompact', 'uiAffixEmphasis']).then((r) => {
+    chrome.storage.local.get(['uiCollapsed', 'uiPanelSide', 'uiFuzzyPrefix', 'uiPanelWidth', 'uiBriefView', 'uiHeadCompact', 'uiAffixEmphasis', PRICE_DEFAULT_KEY]).then((r) => {
+      priceDefault = normalizePriceDefault(r && r[PRICE_DEFAULT_KEY])
       applyWidth((r && r.uiPanelWidth) || panelW)
       if (r && r.uiPanelSide) applySide(r.uiPanelSide)
       if (r && typeof r.uiFuzzyPrefix === 'boolean') fuzzyOn = r.uiFuzzyPrefix
@@ -960,6 +963,14 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
             <span class="ba-set-opt${fuzzyOn ? '' : ' active'}" data-fz="0">끔</span>
           </span>`,
         ) +
+        // 즉시 구입 가격 화폐 기본값 — 거래소 기본 「엑잘티드 오브 상당 아이템」은 환율이 어긋난 다른 화폐 매물을
+        // 엑잘 한 개보다 싸게 보여 준다(제보 2026-12-14). 새 검색 화면에서만 바꾸고, 기본값은 지금 그대로(거래소 기본)다.
+        // PoE1 은 카오스 기준이라 옵션 체계가 달라 PoE2 에서만 보인다(lib/priceDefault.js).
+        (game === 'poe2' ? row('price',
+          lbl('즉시 구입 가격', '새 검색 화면에서 즉시 구입 가격의 화폐를 이 값으로 바꿔 둡니다.&#10;거래소 기본(엑잘티드 오브 상당)은 다른 화폐 매물이 실제보다 싸게 섞여 보일 수 있어요.&#10;────────&#10;북마크로 연 검색과 직접 고른 값은 바꾸지 않아요.'),
+          `<span class="ba-seg ba-set-seg">${PRICE_DEFAULT_CHOICES.map((c) =>
+            `<span class="ba-set-opt${priceDefault === c.id ? ' active' : ''}" data-pc="${c.id ?? ''}">${c.label}</span>`).join('')}</span>`,
+        ) : '') +
         // 속성 목록 강조 — 처음 쓰는 사람에게 안내가 눈에 띄게 켠 채로 두고, 익숙해지면 끈다(사용자 요청 2026-09-16)
         row('affixemph',
           lbl('속성 목록 강조', '속성 목록 아래의 안내를 강조하고, 선택이 바뀔 때 짧게 움직여 알려줍니다.&#10;익숙해지면 끄세요 — 안내는 차분한 글자로 남아요.'),
@@ -1011,6 +1022,11 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
       pick.querySelectorAll('.ba-set-opt[data-fz]').forEach((o) => o.addEventListener('click', async () => {
         fuzzyOn = o.dataset.fz === '1'
         try { await chrome.storage.local.set({ uiFuzzyPrefix: fuzzyOn }) } catch (_) {}
+        render()
+      }))
+      pick.querySelectorAll('.ba-set-opt[data-pc]').forEach((o) => o.addEventListener('click', async () => {
+        priceDefault = normalizePriceDefault(o.dataset.pc)
+        try { await chrome.storage.local.set({ [PRICE_DEFAULT_KEY]: priceDefault }) } catch (_) {}
         render()
       }))
       pick.querySelectorAll('.ba-set-opt[data-ae]').forEach((o) => o.addEventListener('click', async () => {
@@ -1892,6 +1908,7 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
       if (changes.uiPanelSide) applySide(changes.uiPanelSide.newValue || 'right')
       if (changes.uiPanelWidth) applyWidth(changes.uiPanelWidth.newValue)
       if (changes.uiAffixEmphasis) affixEmphasisOn = changes.uiAffixEmphasis.newValue !== false
+      if (changes[PRICE_DEFAULT_KEY]) priceDefault = normalizePriceDefault(changes[PRICE_DEFAULT_KEY].newValue)
       if (changes.uiFuzzyPrefix) fuzzyOn = changes.uiFuzzyPrefix.newValue !== false // 다른 탭에서 바꾸면 설정 모달 표시도 따라간다
       if (changes.settingsTourSeen) updateGearDot() // 다른 탭에서 둘러보기를 봤으면 이 탭의 점도 사라진다
       if (changes.conditionSets) renderSets() // 다른 탭에서 묶음을 추가·삭제하면 칩 줄도 따라간다

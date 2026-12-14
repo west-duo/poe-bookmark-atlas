@@ -178,10 +178,36 @@
     return done
   }
 
+  /**
+   * 「즉시 구입 가격」 화폐 칸을 바꾼다 — 거래 필터 그룹(trade_filters)의 price 행. 유형 필터와 같은 길이다.
+   * 거래소 기본(option 없음)이고 최소·최대가 비어 있을 때만 바꾼다 — 사용자가 고르거나 친 값은 덮지 않는다.
+   * 돌려주는 상태: set(바꿈) · kept(이미 값이 있어 둠) · no-group(그룹이 아직 안 그려짐) · no-option(목록에 없는 옵션)
+   */
+  function applyPriceOption(option) {
+    if (typeof option !== 'string') return 'no-option'
+    const group = filterGroupVm('trade_filters')
+    if (!group || !Array.isArray(group.filters)) return 'no-group'
+    const index = group.filters.findIndex((f) => f && f.id === 'price')
+    const filter = group.filters[index]
+    const options = filter && filter.option && Array.isArray(filter.option.options) ? filter.option.options : []
+    if (index < 0 || !options.some((o) => o && o.id === option)) return 'no-option'
+    const now = (group.state && group.state.filters && group.state.filters.price) || {}
+    if (now.option != null || now.min != null || now.max != null) return 'kept'
+    group.updateFilter(index, { ...now, option })
+    return 'set'
+  }
+
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== ORIGIN) return
     const d = e.data
-    if (!d || d.__baSource !== 'ba-content' || d.kind !== 'add-stat-filters') return
+    if (!d || d.__baSource !== 'ba-content') return
+    if (d.kind === 'set-price-option') {
+      let status = 'error'
+      try { status = applyPriceOption(d.option) } catch (_) {}
+      try { window.postMessage({ __baSource: 'ba-bridge', kind: 'price-option-set', reqId: d.reqId, status }, ORIGIN) } catch (_) {}
+      return
+    }
+    if (d.kind !== 'add-stat-filters') return
     handle(d)
   })
 
