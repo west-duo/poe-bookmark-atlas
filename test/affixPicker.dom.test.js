@@ -886,12 +886,18 @@ describe('openAffixPopover', () => {
     expect(el.querySelectorAll('.ba-affix-sec-body[hidden]')).toHaveLength(0)
   })
 
-  it('목록이 길면(80개 초과) 묶음을 접은 채 시작하고, 검색하면 맞는 묶음만 펼친다', () => {
+  it('목록이 길어도 묶음을 펼친 채 시작하고, 「모두 접기」 뒤 검색하면 맞는 묶음만 펼친다', () => {
     const many = Array.from({ length: 90 }, (_, i) =>
       ({ id: 's' + i, text: (i === 5 ? '특별한 ' : '') + '속성 ' + i, category: i < 45 ? 'damage' : 'defence', tiers: 1, topLevel: 1, have: false, single: true, fill: 'min', choices: [res(1, 1, 1, 2)] }))
     const { el } = open({ list: { status: 'ok', prefix: many, suffix: [] } })
-    const bodies = el.querySelectorAll('.ba-affix-sec-body')
-    expect([...bodies].every((b) => b.hidden)).toBe(true)
+    const bodies = () => [...el.querySelectorAll('.ba-affix-sec-body')]
+    expect(bodies().every((b) => !b.hidden)).toBe(true) // 80개를 넘어도 펼친다(사용자 요청 2026-12-14)
+    const fold = el.querySelector('.ba-affix-allfold')
+    expect(fold.hidden).toBe(false)
+    expect(fold.textContent).toBe('모두 접기')
+    fold.click()
+    expect(bodies().every((b) => b.hidden)).toBe(true)
+    expect(fold.textContent).toBe('모두 펼치기')
     const search = el.querySelector('.ba-affix-search-input')
     search.value = '특별한'; search.dispatchEvent(new Event('input'))
     const secs = [...el.querySelectorAll('.ba-affix-sec')]
@@ -900,9 +906,11 @@ describe('openAffixPopover', () => {
     expect(secs.map((s) => s.hidden)).toEqual([true, false])
     expect(secs[1].querySelector('.ba-affix-sec-body').hidden).toBe(false)
     search.value = ''; search.dispatchEvent(new Event('input'))
-    expect([...el.querySelectorAll('.ba-affix-sec-body')].every((b) => b.hidden)).toBe(true)
+    expect(bodies().every((b) => b.hidden)).toBe(true) // 검색을 지우면 접어 둔 상태로 돌아간다
     el.querySelector('.ba-affix-sec-head').click()
     expect(el.querySelector('.ba-affix-sec-body').hidden).toBe(false)
+    fold.click()
+    expect(bodies().every((b) => !b.hidden)).toBe(true)
   })
 
   it('이미 있는 속성과 레벨이 안 닿는 속성에는 티어 버튼이 없다', () => {
