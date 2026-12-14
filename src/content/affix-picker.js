@@ -22,8 +22,8 @@ const CHIP_ROW_CLASS = 'ba-affix-chiprow'
 /** 「속성 목록」 칩 아이콘 — 투어 예시 카드도 같은 것을 쓴다. */
 export const AFFIX_CHIP_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
 const ADD_PLACEHOLDERS = ['능력치 필터 추가', 'Add Stat Filter']
-// 이보다 길면 종류 묶음을 접은 채 시작한다 — 주얼(313개)은 펼치면 한 화면에 안 들어간다(사용자 결정 2026-09-15).
-const COLLAPSE_OVER = 80
+// 종류 묶음은 개수와 상관없이 펼친 채 시작한다(사용자 요청 2026-12-14). 전에는 80개를 넘으면 접었는데(2026-09-15 주얼 313개 때문),
+// 접두어 70·접미어 141 처럼 탭마다 펼침이 달라 보였다. 긴 목록은 머리 줄 「모두 접기」로 한 번에 접는다.
 
 /** 화면의 「+ 능력치 필터 추가」 입력칸 — 그룹마다 하나다. */
 export function statAddInputs(root) {
@@ -239,6 +239,10 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const closeBtn = el(doc, 'button', 'ba-affix-close', '✕')
   closeBtn.type = 'button'
   closeBtn.setAttribute('aria-label', '닫기')
+  // 종류 묶음을 한 번에 접고 펴는 단추 — 묶음 머리를 하나씩 누르지 않게(사용자 요청 2026-12-14). 고유 모드·빈 목록에서는 숨긴다.
+  const allFoldBtn = el(doc, 'button', 'ba-affix-allfold')
+  allFoldBtn.type = 'button'
+  allFoldBtn.hidden = true
   // 「비고유 | 고유」 — 고유는 속성이 아이템마다 정해져 있어 목록 짜임이 다르다(시안 B: 이름 목록 + 상세, 사용자 결정 2026-09-23)
   const canUnique = !!uniques && typeof onAddUnique === 'function'
   const MW = mutationWords(game)
@@ -264,7 +268,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   })
   head.append(titles)
   if (canUnique) head.append(modeSeg)
-  head.append(tabs, searchWrap, closeBtn)
+  head.append(tabs, allFoldBtn, searchWrap, closeBtn)
   pop.appendChild(head)
   // 「여러 개는 , 또는 |」 안내 — 검색칸 바로 아래 오른쪽 줄. 머리(탭·검색·닫기)의 반응형 배치를 건드리지 않게 따로 둔다.
   // 검색하는 동안은 숨긴다(미러 아틀라스와 같다). | 입력법은 우리 툴팁으로.
@@ -327,6 +331,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   let bands = [] // 공급원 띠 {el, rows, setOpen, startOpen}
   let bulks = [] // 「OR 전체」 단추 {btn, rowsOf}
   let tab = 'all'
+  let sectionsOpen = true // 종류 묶음을 펼친 채 그리나 — 「모두 접기/펼치기」가 바꾸고, 탭·유형을 바꿔도 남는다
   // 서판 남은 사용 횟수 최소(0 = 넣지 않음) — 서판 8종 모두 새것은 10회. 서판 유형을 보고 있을 때만 들어간다.
   let tabletUses = 0
   const usesOn = () => current.cls === TABLET_CLASS && tabletUses > 0
@@ -723,6 +728,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       search.setAttribute('aria-label', '고유 아이템 검색')
       body.innerHTML = ''
       rows = []; sections = []; bands = []; bulks = []; orMinViews = []
+      allFoldBtn.hidden = true
       body.appendChild(uniquePane.el)
       uniquePane.setQuery(search.value.trim(), current.cls)
       return
@@ -734,6 +740,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     body.innerHTML = ''
     rows = []
     sections = []
+    allFoldBtn.hidden = true
     bands = []
     bulks = []
     orMinViews = []
@@ -779,9 +786,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     // 접두어·접미어 탭은 한쪽만 보므로 두 열로 가르지 않고 폭이 되는 만큼 흘린다.
     if (tab !== 'prefix' && tab !== 'suffix' && l.corrupted?.length) renderCorrupted(l.corrupted, tab === 'corrupted')
     if (tab !== 'corrupted') {
-      const normalCount = tab === 'all' ? (l.prefix?.length ?? 0) + (l.suffix?.length ?? 0) : (l[tab]?.length ?? 0)
-      // 기본 속성이 길면(주얼 313개) 종류 묶음을 접은 채 시작한다.
-      renderBand({ pool: 'normal', label: '기본' }, l, tab, normalCount <= COLLAPSE_OVER)
+      renderBand({ pool: 'normal', label: '기본' }, l, tab, true)
       for (const p of BAND_POOLS) renderBand(p, l[p.pool], tab, true)
       // 기원의 나무처럼 메커니즘이 열어 주는 풀 — 이름은 게임 데이터가 준다
       for (const m of l.mechanics ?? []) {
@@ -893,7 +898,9 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       toggle.type = 'button'
       toggle.append(el(doc, 'span', 'ba-affix-sec-name', group.label), el(doc, 'span', 'ba-affix-sec-count', String(group.items.length)), el(doc, 'span', 'ba-affix-sec-line'))
       const secBody = el(doc, 'div', 'ba-affix-sec-body')
-      const s = { el: sec, rows: [], startOpen }
+      // 머리를 숨긴 묶음(flat)은 접을 수단이 없으므로 늘 펼친다. 나머지는 「모두 접기/펼치기」 상태를 따른다.
+      const s = { el: sec, rows: [], startOpen: flat || (startOpen && sectionsOpen), flat }
+      if (!flat) { allFoldBtn.hidden = false; paintAllFold() }
       // 머리 줄 — 이름 | 이 묶음만 OR 로 표시하는 단추 | 접기 화살표. 단추 안에 단추를 둘 수 없어 화살표를 따로 둔다
       // (화살표는 같은 펼침 단추의 일부라 보조기기에는 숨기고 탭 순서에서도 뺀다).
       const headRow = el(doc, 'div', 'ba-affix-sec-headrow')
@@ -919,7 +926,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       }
       sec.append(headRow, secBody)
       host.appendChild(sec)
-      s.setOpen(startOpen)
+      s.setOpen(s.startOpen)
       sections.push(s)
     }
   }
@@ -951,6 +958,22 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     paintBulks() // 검색으로 대상이 바뀌면 일괄 단추 상태도 바뀐다
   }
 
+  function paintAllFold() {
+    allFoldBtn.textContent = sectionsOpen ? '모두 접기' : '모두 펼치기'
+    allFoldBtn.setAttribute('aria-pressed', String(!sectionsOpen))
+    allFoldBtn.dataset.tip = sectionsOpen ? '종류 묶음을 모두 접어요 — 묶음 이름만 남아요' : '접힌 종류 묶음을 모두 펼쳐요'
+  }
+  allFoldBtn.addEventListener('click', () => {
+    sectionsOpen = !sectionsOpen
+    const term = search.value.trim()
+    for (const s of sections) {
+      if (s.flat) continue
+      s.startOpen = sectionsOpen
+      // 검색 중이면 맞는 줄이 있는 묶음만 펼친다 — 검색 결과를 숨기지 않게
+      s.setOpen(sectionsOpen && (!term || s.rows.some((r) => !r.row.hidden)))
+    }
+    paintAllFold()
+  })
   tabBtns.forEach((t) => t.el.addEventListener('click', () => { tab = t.key; render() }))
   search.addEventListener('input', () => {
     multiHint.hidden = !!search.value.trim()

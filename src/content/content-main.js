@@ -519,6 +519,13 @@ function pobEnsureStyle() {
   .ba-affix-tab.is-on { background: rgba(167,139,250,0.22) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.12); }
   .ba-affix-tab.is-on em { color: #c4b5fd; }
   .ba-affix-tab:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
+  /* 「모두 접기/펼치기」 — 탭 옆의 조용한 단추. 탭과 같은 높이·글꼴로 머리 줄에 섞이게 한다 */
+  .ba-affix-allfold { height: 32px; padding: 0 12px !important; margin: 0 !important; border-radius: 9px !important; cursor: pointer; white-space: nowrap;
+    border: 1px solid rgba(255,255,255,0.1) !important; background: rgba(0,0,0,0.28) !important; color: #c9c4dc !important;
+    font: 600 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; transition: background .15s ease, color .15s ease; }
+  .ba-affix-allfold[hidden] { display: none; }
+  @media (hover: hover) and (pointer: fine) { .ba-affix-allfold:hover { background: rgba(255,255,255,0.08) !important; color: #fff !important; } }
+  .ba-affix-allfold:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
   .ba-affix-search { margin-left: auto; display: flex; align-items: center; gap: 8px; width: 260px; height: 36px; padding: 0 12px;
     border-radius: 10px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.09); color: #77728f; cursor: text; }
   .ba-affix-search:focus-within { border-color: rgba(167,139,250,0.6); box-shadow: 0 0 0 3px rgba(167,139,250,0.15); }
@@ -664,7 +671,8 @@ function pobEnsureStyle() {
   .ba-affix-body::-webkit-scrollbar-thumb:active { background-color: rgba(196,181,253,0.62); }
   .ba-affix-body::-webkit-scrollbar-button { display: none; height: 0; }
   .ba-affix-body::-webkit-scrollbar-corner { background: transparent; }
-  .ba-affix-flow { column-width: 340px; column-gap: 22px; padding-top: 6px; }
+  /* 한쪽만 보는 흐름은 최대 2열 — 3열(열 340px)이면 긴 속성 이름이 두 줄로 꺾여 읽기 어려웠다(사용자 요청 2026-12-14) */
+  .ba-affix-flow { columns: 380px 2; column-gap: 28px; padding-top: 6px; }
   .ba-affix-srccol { min-width: 0; }
 
   /* 위계 — ① 띠 이름(15px 굵게) ② 접두어·접미어 칩(들여 씀) ③ 종류 이름(한 번 더 들여 씀) ④ 행.
