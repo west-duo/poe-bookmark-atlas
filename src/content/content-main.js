@@ -670,11 +670,48 @@ function pobEnsureStyle() {
   .ba-affix-gear-chip.is-on { background: rgba(243,207,139,0.2) !important; border-color: rgba(243,207,139,0.75) !important; color: #fff !important; }
   .ba-affix-gear-chip:focus-visible { outline: 2px solid #f3cf8b; outline-offset: 1px; }
   .ba-affix-gear-num { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; font: 600 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #f1e3c4; }
-  .ba-affix-gear-input { width: 76px; height: 26px; box-sizing: border-box; padding: 0 8px !important; margin: 0 !important; border-radius: 7px !important;
-    border: 1px solid rgba(243,207,139,0.28) !important; background: rgba(0,0,0,0.28) !important; color: #fff !important;
-    font: 600 12.5px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; font-variant-numeric: tabular-nums; }
-  .ba-affix-gear-input::placeholder { color: #8f89a8; }
-  .ba-affix-gear-input:focus-visible { outline: 2px solid #f3cf8b; outline-offset: 1px; }
+  .ba-affix-gear-nums { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 6px; padding-left: 10px; border-left: 1px solid rgba(243,207,139,0.22); }
+  .ba-affix-gear-nums[hidden] { display: none; }
+  /* 공용 숫자칸(affix-picker-dom numField) — 브라우저 기본 화살표 대신 ▲▼ 단추. 색은 줄마다 --ba-num 으로 */
+  .ba-num { --ba-num: 167,139,250; display: inline-flex; align-items: stretch; height: 26px; box-sizing: border-box; border-radius: 7px; overflow: hidden;
+    border: 1px solid rgba(var(--ba-num),0.3); background: rgba(0,0,0,0.3); transition: border-color .15s ease, box-shadow .15s ease; }
+  .ba-num--gold { --ba-num: 243,207,139; }
+  .ba-num--weight { --ba-num: 232,121,249; }
+  .ba-num:focus-within { border-color: rgba(var(--ba-num),0.75); box-shadow: 0 0 0 3px rgba(var(--ba-num),0.16); }
+  .ba-num.is-bad { border-color: rgba(242,96,120,0.8); }
+  .ba-num-input { width: 64px; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 4px 0 8px !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+    outline: none !important; background: transparent !important; color: #fff !important; box-shadow: none !important; appearance: textfield; -moz-appearance: textfield;
+    font: 600 12.5px/1 ui-monospace, Consolas, monospace !important; font-variant-numeric: tabular-nums; }
+  .ba-num-input::-webkit-inner-spin-button, .ba-num-input::-webkit-outer-spin-button, .ba-uq-num::-webkit-inner-spin-button, .ba-uq-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .ba-num-input::placeholder { color: #77718f; }
+  .ba-num-steps { display: flex; flex-direction: column; width: 18px; border-left: 1px solid rgba(var(--ba-num),0.2); }
+  .ba-num-step { flex: 1 1 0; display: grid; place-items: center; min-height: 0; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+    cursor: pointer; background: rgba(var(--ba-num),0.08) !important; color: rgba(var(--ba-num),0.9) !important; transition: background .12s ease, color .12s ease; }
+  .ba-num-step + .ba-num-step { border-top: 1px solid rgba(var(--ba-num),0.16) !important; }
+  .ba-num-step svg { width: 9px; height: 9px; }
+  @media (hover: hover) and (pointer: fine) { .ba-num-step:hover { background: rgba(var(--ba-num),0.3) !important; color: #fff !important; } }
+  .ba-num-step:active { background: rgba(var(--ba-num),0.45) !important; }
+  /* 가중 합계 줄 — 목록과 발 사이. 색은 진홍(필수 초록·후보 하늘·장비 금과 겹치지 않게) */
+  .ba-affix-wsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 18px 0; padding: 8px 10px; border-radius: 10px;
+    background: rgba(232,121,249,0.07); box-shadow: inset 0 0 0 1px rgba(232,121,249,0.24); }
+  .ba-affix-wsum[hidden] { display: none; }
+  .ba-affix-wsum-label { font: 700 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #f5c2fb; cursor: help; }
+  .ba-affix-wsum-list { display: contents; }
+  .ba-affix-wsum-item { display: inline-flex; align-items: center; gap: 5px; max-width: 320px; padding: 2px 3px 2px 9px; border-radius: 9px;
+    background: rgba(0,0,0,0.2); box-shadow: inset 0 0 0 1px rgba(232,121,249,0.2); color: #efe6f7; font: 500 12px/1.2 system-ui, -apple-system, "Malgun Gothic", sans-serif; }
+  .ba-affix-wsum-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ba-affix-wsum-x { color: #c98fd3; font-weight: 700; }
+  .ba-affix-wsum-item .ba-num-input { width: 44px; }
+  .ba-affix-wsum-empty { color: #a59fbd; font: 500 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; }
+  .ba-affix-wsum-empty[hidden] { display: none; }
+  .ba-affix-wsum-min { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: #f5c2fb; font: 700 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; }
+  .ba-affix-wsum-toggle { height: 36px; padding: 0 12px !important; margin: 0 !important; border-radius: 10px !important; cursor: pointer;
+    border: 1px solid rgba(232,121,249,0.3) !important; background: rgba(232,121,249,0.06) !important; color: #e3b8ea !important;
+    font: 600 13px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+  .ba-affix-wsum-toggle[hidden] { display: none; }
+  @media (hover: hover) and (pointer: fine) { .ba-affix-wsum-toggle:hover { color: #fff !important; border-color: rgba(232,121,249,0.6) !important; } }
+  .ba-affix-wsum-toggle.is-on { background: rgba(232,121,249,0.22) !important; border-color: rgba(232,121,249,0.75) !important; color: #fff !important; }
+  .ba-affix-wsum-toggle:focus-visible { outline: 2px solid #e879f9; outline-offset: 2px; }
 
   .ba-affix-body { overflow-y: auto; min-height: 0; padding: 4px 12px 8px 18px; border-top: 1px solid rgba(255,255,255,0.07);
     scrollbar-gutter: stable; }
@@ -921,6 +958,7 @@ function pobEnsureStyle() {
   .ba-affix-sum-chip[data-kind="and"] { color: #c7f5df; background: rgba(79,211,154,0.16); box-shadow: inset 0 0 0 1px rgba(79,211,154,0.5); }
   .ba-affix-sum-chip[data-kind="or"] { color: #d3f0ff; background: rgba(92,195,242,0.16); box-shadow: inset 0 0 0 1px rgba(92,195,242,0.5); }
   .ba-affix-sum-chip[data-kind="or-corrupted"] { color: #ffd0d8; background: rgba(242,96,120,0.18); box-shadow: inset 0 0 0 1px rgba(242,96,120,0.5); }
+  .ba-affix-sum-chip[data-kind="weight"] { color: #fbe0fe; background: rgba(232,121,249,0.18); box-shadow: inset 0 0 0 1px rgba(232,121,249,0.5); }
   .ba-affix-sum-chip[data-kind="value"] { color: #e9e4ff; background: rgba(167,139,250,0.18); box-shadow: inset 0 0 0 1px rgba(167,139,250,0.45); }
   .ba-affix-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ba-affix-clear { height: 36px; padding: 0 12px !important; margin: 0 !important; border-radius: 10px !important; cursor: pointer;
@@ -1006,11 +1044,12 @@ function pobEnsureStyle() {
   .ba-uq-check:checked::before { content: ""; width: 8px; height: 4px; border: 2px solid #150f2b; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
   .ba-uq-check:disabled { opacity: .35; cursor: default; }
   .ba-uq-check:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
-  .ba-uq-num { width: 100%; height: 26px; padding: 0 7px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.3);
-    color: #fff; font: 600 12px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
-  .ba-uq-num::placeholder { color: #5f5a78; }
-  .ba-uq-num:focus { outline: none; border-color: rgba(167,139,250,0.6); box-shadow: 0 0 0 3px rgba(167,139,250,0.15); }
-  .ba-uq-num:disabled { opacity: .3; }
+  /* 고유 창 값 칸 — 공용 숫자칸(.ba-num)을 칸 폭에 맞춘다 */
+  .ba-uq-numf { width: 100%; min-width: 0; }
+  .ba-uq-numf .ba-num-input { flex: 1 1 auto; width: 0; font-size: 12px !important; }
+  .ba-uq-numf .ba-num-input::placeholder { color: #5f5a78; }
+  .ba-uq-numf.is-disabled { opacity: .3; }
+  .ba-uq-numf.is-disabled .ba-num-step { cursor: default; }
   .ba-uq-roles { display: inline-flex; gap: 4px; justify-content: flex-end; }
   .ba-uq-role { height: 22px; padding: 0 7px !important; margin: 0 !important; border-radius: 6px !important; cursor: pointer;
     border: 1px solid rgba(255,255,255,0.12) !important; background: transparent !important; color: #8f89a8 !important;
@@ -1575,10 +1614,12 @@ async function openAffixesFor(group, btn) {
       // 동전은 유형 옵션이 없어 검색칸의 베이스를 고른다. 여러 부위가 섞이면 그대로 둔다.
       const coin = game === 'poe2' && meta?.classes?.length === 1 && meta.classes[0] === 'AssassinCoin' ? affixTable.AssassinCoin : null
       const item = coin ? { name: '', type: location.hostname === 'www.pathofexile.com' ? coin.en : coin.n } : null
-      const gear = meta?.gear ? { ...(meta.gear.req ? { req: meta.gear.req } : {}), ...(meta.gear.equip ? { equip: meta.gear.equip } : {}) } : null
-      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item, gear })
+      const gear = meta?.gear?.equip ? { equip: meta.gear.equip } : null
+      // 가중 합계 — 「합계 최소」를 비우면 min 없이 그룹만 만든다
+      const weight = meta && 'weightMin' in meta ? { min: meta.weightMin } : null
+      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item, gear, weight })
       LOG('속성 목록 — 넣기', JSON.stringify({ added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], error: res.error ?? null }))
-      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin, gear }, label))
+      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin, gear, weight, weightIds: picks.filter((p) => p.role === 'weight').map((p) => p.id) }, label))
     },
     // 고유 — 지금 검색이 고유 검색(희귀도 고유이거나 이름 지정)이면 고유 모드로 연다
     uniques: uniqueTable,
@@ -1653,7 +1694,14 @@ function addResultMessage(res, label) {
   const valued = Array.isArray(res?.valued) ? res.valued.length : 0
   const created = Array.isArray(res?.created) ? res.created : []
   const spread = created.length || (Array.isArray(res?.roles) && res.roles.some((r) => r !== 'here'))
-  if (added) parts.push(`속성 ${added}개를 ${spread ? '넣었어요' : `${label}에 넣었어요`}.${valued ? ` ${valued}개는 고른 값까지 채웠어요.` : ' 값은 티어 칩으로 고르세요.'}`)
+  const weightIds = new Set(Array.isArray(res?.weightIds) ? res.weightIds : [])
+  const weightAdded = res?.weight ? res.added.filter((id) => weightIds.has(id)).length : 0
+  if (weightAdded) {
+    const min = res.weight.min
+    const weightValued = (res.valued ?? []).filter((id) => weightIds.has(id)).length
+    parts.push(`속성 ${weightAdded}개를 「가중 합계${min != null ? `(최소 ${min})` : ''}」 그룹에 넣었어요.${weightValued < weightAdded ? ` ${weightAdded - weightValued}개는 가중치가 들어가지 않았어요 — 그룹에서 확인해 주세요.` : ''}`)
+    if (added > weightAdded) parts.push(`${added - weightAdded}개는 필수 조건으로 넣었어요.`)
+  } else if (added) parts.push(`속성 ${added}개를 ${spread ? '넣었어요' : `${label}에 넣었어요`}.${valued ? ` ${valued}개는 고른 값까지 채웠어요.` : ' 값은 티어 칩으로 고르세요.'}`)
   if (created.includes('and')) parts.push('필수 조건용 「모두 만족」 그룹을 만들었어요.')
   // 고유 모드 — 문구가 같은 조건 둘을 「둘 중 하나」로 넣은 줄은 줄마다 개수 그룹을 하나씩 만든다(stat-adder 가 'alt' 로 알린다)
   const altGroups = created.filter((c) => c === 'alt').length
@@ -1674,11 +1722,11 @@ function addResultMessage(res, label) {
   }
   if (typed.includes('rarity')) changed.push(res?.typeFilters?.rarity === 'unique' ? '희귀도 「고유」' : '희귀도 「모든 비고유」')
   if (changed.length) parts.push(`유형 필터도 맞췄어요 — ${changed.join(' · ')}.`)
-  // 장비 조건(방어 유형 → 요구사항 · 피해·DPS → 장비 필터). 꺼져 있거나 못 찾은 묶음은 직접 켜 달라고 한다
+  // 장비 조건(방어 유형·피해·DPS → 장비 필터). 꺼져 있거나 못 찾은 묶음은 직접 켜 달라고 한다
   if (res?.gear) {
     const geared = Array.isArray(res.geared) ? res.geared : []
-    const wanted = [...Object.keys(res.gear.req ?? {}), ...Object.keys(res.gear.equip ?? {})]
-    const where = res.gear.req ? '요구사항' : '장비 필터'
+    const wanted = Object.keys(res.gear.equip ?? {})
+    const where = '장비 필터'
     if (wanted.length && wanted.every((id) => geared.includes(id))) parts.push(`「${where}」 필터도 채웠어요.`)
     else if (geared.length) parts.push(`「${where}」 필터 일부만 채웠어요 — 나머지는 직접 확인해 주세요.`)
     else parts.push(`「${where}」 필터를 찾지 못했어요 — 그 묶음을 켠 뒤 다시 넣어 주세요.`)
@@ -1710,14 +1758,14 @@ function addResultMessage(res, label) {
 }
 
 const pendingAdds = new Map()
-/** @param {{misc?:object|null, item?:{name:string,type:string}|null, gear?:{req?:object, equip?:object}|null}} [extra] 고유 모드 — 기타 필터 · 아이템 검색칸 · 장비 조건 */
-function requestAddStatFilters(token, items, typeFilters = null, orMin = null, { misc = null, item = null, gear = null } = {}) {
+/** @param {{misc?:object|null, item?:{name:string,type:string}|null, gear?:{equip?:object}|null, weight?:{min:number|null}|null}} [extra] 고유 모드 — 기타 필터 · 아이템 검색칸 · 장비 조건 · 가중 합계 */
+function requestAddStatFilters(token, items, typeFilters = null, orMin = null, { misc = null, item = null, gear = null, weight = null } = {}) {
   return new Promise((resolve) => {
     const reqId = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
     // 필수·후보 그룹을 새로 만들면 그룹마다 최대 1초를 기다린다(stat-adder createGroup) — 넉넉히 둔다
     const timer = setTimeout(() => { pendingAdds.delete(reqId); resolve({ error: 'timeout', added: [], skipped: [] }) }, 6000)
     pendingAdds.set(reqId, (r) => { clearTimeout(timer); resolve(r) })
-    window.postMessage({ __baSource: 'ba-content', kind: 'add-stat-filters', reqId, token, items, ...(typeFilters ? { typeFilters } : {}), ...(orMin ? { orMin } : {}), ...(misc ? { misc } : {}), ...(item ? { item } : {}), ...(gear ? { gear } : {}) }, location.origin)
+    window.postMessage({ __baSource: 'ba-content', kind: 'add-stat-filters', reqId, token, items, ...(typeFilters ? { typeFilters } : {}), ...(orMin ? { orMin } : {}), ...(misc ? { misc } : {}), ...(item ? { item } : {}), ...(gear ? { gear } : {}), ...(weight ? { weight } : {}) }, location.origin)
   })
 }
 

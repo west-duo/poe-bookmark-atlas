@@ -11,11 +11,12 @@ import { groupByCategory } from '../lib/affixCategory.js'
 import { bindPageTip, hidePageTip } from './page-tip.js'
 import { buildTypeDoll } from './affix-type-doll.js'
 import { createUniquePane } from './unique-pane.js'
-import { createAffixBand, el } from './affix-picker-dom.js'
+import { createAffixBand, el, numField, numText } from './affix-picker-dom.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { uniqueMiscFilters } from '../lib/uniqueList.js'
 import { MULTI_TIP, MULTI_HINT_HTML } from './multiHint.js'
-import { DEFENCE_TYPES, WEAPON_FIELDS, gearKindOf, gearFilters } from '../lib/gearPresets.js'
+import { DEFENCE_TYPES, WEAPON_FIELDS, gearKindOf, gearFilters, defenceStatsOf } from '../lib/gearPresets.js'
+import { parseWeight, parseWeightMin } from '../lib/weightSum.js'
 
 export const AFFIX_BTN_CLASS = 'ba-affix-btn'
 export const AFFIX_POP_CLASS = 'ba-affix-pop'
@@ -306,15 +307,24 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   baseRow.setAttribute('aria-label', '베이스')
   pop.appendChild(baseRow)
 
-  // ── 장비 조건 줄 — 방어구는 방어 유형(요구 능력치), 공격 무기는 피해·DPS 최소값(사용자 요청 2026-12-14). 규칙은 lib/gearPresets.js ──
-  // 속성을 고르지 않아도 이 조건만 「넣기」로 넣을 수 있다. 거래소의 요구사항·장비 필터에 들어간다.
-  const NO_GEAR = { defence: null, damage: '', pdps: '', edps: '' }
+  // ── 장비 조건 줄 — 방어구는 방어 유형(장비 필터 방어 수치), 공격 무기는 피해·DPS 최소값(사용자 요청 2026-12-14). 규칙은 lib/gearPresets.js ──
+  // 속성을 고르지 않아도 이 조건만 「넣기」로 넣을 수 있다. 거래소의 장비 필터(PoE2)에 들어간다.
+  const NO_GEAR = { defence: null, ar: '', ev: '', es: '', damage: '', pdps: '', edps: '' }
   let gear = { ...NO_GEAR }
   const gearRow = el(doc, 'div', 'ba-affix-gear')
   gearRow.setAttribute('role', 'group')
   gearRow.setAttribute('aria-label', '장비 조건')
   pop.appendChild(gearRow)
   const gearPicked = () => (mode === 'unique' ? null : gearFilters(current.cls, gear, game))
+  /** 이름 + 테마 숫자칸 하나 — 값을 바꾸면 요약만 다시 그린다(칸은 그대로 두어 포커스가 남는다) */
+  const gearNum = (key, label) => {
+    const f = numField(doc, { value: gear[key], placeholder: '최소', label: `${label} 최소`, step: 10, className: 'ba-num--gold' })
+    f.input.dataset.field = key
+    f.input.addEventListener('input', () => { gear = { ...gear, [key]: numText(f.input) }; refresh() })
+    const box = el(doc, 'label', 'ba-affix-gear-num')
+    box.append(el(doc, 'span', 'ba-affix-gear-name', label), f.el)
+    return box
+  }
   const renderGear = () => {
     gearRow.innerHTML = ''
     const kind = mode === 'unique' ? null : gearKindOf(current.cls, game)
@@ -322,12 +332,13 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     if (!kind) return
     const label = el(doc, 'span', 'ba-affix-gear-label', kind === 'defence' ? '방어 유형' : '무기 최소')
     label.dataset.tip = kind === 'defence'
-      ? '베이스의 방어 종류는 요구 능력치로 정해져요\n힘 = 방어도 · 민첩 = 회피 · 지능 = 에너지 보호막\n고른 능력치는 요구 1 이상, 나머지는 요구 0 으로 거래소 「요구사항」에 넣어요\n(요구 능력치가 아예 없는 저레벨 베이스는 빠져요)'
+      ? '거래소 「장비 필터」의 방어 수치로 베이스를 골라요\n고른 수치는 최소값(비우면 1 이상), 나머지는 0 으로 넣어요\n예) 회피 → 회피 1 이상 · 방어도 0 · 에너지 보호막 0\n수치를 적으면 그 값 이상인 아이템만 찾아요'
       : '거래소 「장비 필터」의 피해·물리 DPS·원소 DPS 최소값으로 넣어요\n비워 둔 칸은 넣지 않아요'
     bindPageTip(label, { placement: 'below' })
     gearRow.appendChild(label)
     if (kind === 'defence') {
       const chips = []
+      const nums = el(doc, 'span', 'ba-affix-gear-nums')
       const paintChips = () => {
         for (const { b, key } of chips) {
           const on = (gear.defence ?? null) === key
@@ -335,34 +346,80 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
           b.setAttribute('aria-pressed', String(on))
         }
       }
+      // 고른 유형의 수치 칸만 — 유형을 바꿀 때만 다시 만든다(칩은 그대로 두어 키보드 포커스가 남는다)
+      const paintNums = () => {
+        nums.innerHTML = ''
+        for (const s of defenceStatsOf(gear.defence)) nums.appendChild(gearNum(s.key, s.label))
+        nums.hidden = !nums.childElementCount
+      }
       for (const c of [{ key: null, label: '상관없음' }, ...DEFENCE_TYPES]) {
         const b = el(doc, 'button', 'ba-affix-gear-chip', c.label)
         b.type = 'button'
-        b.addEventListener('click', () => { gear = { ...gear, defence: c.key }; paintChips(); refresh() })
+        b.addEventListener('click', () => {
+          if ((gear.defence ?? null) === c.key) return
+          gear = { ...gear, defence: c.key, ar: '', ev: '', es: '' }
+          paintChips()
+          paintNums()
+          refresh()
+        })
         chips.push({ b, key: c.key })
         gearRow.appendChild(b)
       }
+      gearRow.appendChild(nums)
       paintChips()
+      paintNums()
       return
     }
-    for (const f of WEAPON_FIELDS) {
-      const box = el(doc, 'label', 'ba-affix-gear-num')
-      const input = el(doc, 'input', 'ba-affix-gear-input')
-      input.type = 'number'
-      input.min = '0'
-      input.step = 'any'
-      input.inputMode = 'decimal'
-      input.placeholder = '최소'
-      input.value = gear[f.key]
-      input.dataset.field = f.key
-      input.addEventListener('input', () => { gear = { ...gear, [f.key]: input.value }; refresh() })
-      box.append(el(doc, 'span', 'ba-affix-gear-name', f.label), input)
-      gearRow.appendChild(box)
-    }
+    for (const f of WEAPON_FIELDS) gearRow.appendChild(gearNum(f.key, f.label))
   }
 
   const body = el(doc, 'div', 'ba-affix-body')
   pop.appendChild(body)
+
+  // ── 가중 합계 줄 — 「가중 합계」를 켜면 체크한 속성을 거래소 「가중 합계」 그룹 하나에 넣는다(사용자 요청 2026-12-14) ──
+  // 속성마다 가중치(비우면 1)를 곱해 더한 합이 「합계 최소」 이상인 아이템을 찾는다. 필수·후보·티어 값은 쓰지 않는다.
+  let weightOn = false
+  let weightMin = ''
+  const weights = new Map() // 선택 키 → 가중치 칸 글자
+  const weightViews = new Map() // 선택 키 → { el, input }
+  const weightRow = el(doc, 'div', 'ba-affix-wsum')
+  weightRow.setAttribute('role', 'group')
+  weightRow.setAttribute('aria-label', '가중 합계')
+  weightRow.hidden = true
+  const weightLabel = el(doc, 'span', 'ba-affix-wsum-label', '가중 합계')
+  weightLabel.dataset.tip = '체크한 속성마다 「수치 × 가중치」를 더해, 그 합이 합계 최소 이상인 아이템을 찾아요\n가중치를 비우면 1 · 음수면 감점이에요\n예) 화염·냉기·번개 저항 각 1, 합계 최소 100 → 세 저항 합이 100 이상\n예) 생명력 1 · 에너지 보호막 0.5 → 생존력을 한 점수로'
+  bindPageTip(weightLabel, { placement: 'below' })
+  const weightList = el(doc, 'span', 'ba-affix-wsum-list')
+  const weightEmpty = el(doc, 'span', 'ba-affix-wsum-empty', '합칠 속성을 체크하세요')
+  const weightMinField = numField(doc, { value: '', placeholder: '없음', label: '가중 합계 최소', step: 1, min: null, className: 'ba-num--weight' })
+  weightMinField.input.addEventListener('input', () => { weightMin = numText(weightMinField.input); refresh() })
+  const weightMinBox = el(doc, 'label', 'ba-affix-wsum-min')
+  weightMinBox.append(el(doc, 'span', 'ba-affix-wsum-min-name', '합계 최소'), weightMinField.el)
+  weightRow.append(weightLabel, weightList, weightEmpty, weightMinBox)
+  pop.appendChild(weightRow)
+  /** 체크한 속성마다 가중치 칸 — 이미 있는 칸은 그대로 둔다(치는 중에 다시 만들면 포커스가 빠진다) */
+  const paintWeight = () => {
+    weightRow.hidden = !weightOn || mode === 'unique'
+    if (weightRow.hidden) return
+    const keys = [...selected.keys()]
+    for (const [k, v] of weightViews) if (!selected.has(k)) { v.el.remove(); weightViews.delete(k); weights.delete(k) }
+    for (const k of keys) {
+      let v = weightViews.get(k)
+      if (!v) {
+        const text = selected.get(k).item.text
+        const box = el(doc, 'span', 'ba-affix-wsum-item')
+        const name = el(doc, 'span', 'ba-affix-wsum-name', text)
+        name.title = text
+        const f = numField(doc, { value: weights.get(k) ?? '', placeholder: '1', label: `${text} 가중치`, step: 1, min: null, className: 'ba-num--weight' })
+        f.input.addEventListener('input', () => { weights.set(k, numText(f.input)); f.el.classList.toggle('is-bad', parseWeight(weights.get(k)) == null); refresh() })
+        box.append(name, el(doc, 'span', 'ba-affix-wsum-x', '×'), f.el)
+        v = { el: box, input: f.input }
+        weightViews.set(k, v)
+        weightList.appendChild(v.el) // 새 칸만 붙인다 — 이미 붙은 칸을 다시 붙이면 떼었다 붙는 사이 포커스가 빠진다(독립 검토)
+      }
+    }
+    weightEmpty.hidden = keys.length > 0
+  }
 
   // ── 발: 안내 · 개수 · 해제 · 넣기 ──
   const foot = el(doc, 'div', 'ba-affix-foot')
@@ -377,7 +434,18 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   clearBtn.type = 'button'
   const addBtn = el(doc, 'button', 'ba-affix-add')
   addBtn.type = 'button'
-  foot.append(hint, countEl, clearBtn, addBtn)
+  const weightBtn = el(doc, 'button', 'ba-affix-wsum-toggle', '가중 합계')
+  weightBtn.type = 'button'
+  weightBtn.setAttribute('aria-pressed', 'false')
+  weightBtn.dataset.tip = '켜면 체크한 속성을 거래소 「가중 합계」 그룹 하나로 넣어요\n속성마다 가중치를 정하고, 합이 최소 이상인 아이템을 찾아요'
+  bindPageTip(weightBtn, { placement: 'above' })
+  weightBtn.addEventListener('click', () => {
+    weightOn = !weightOn
+    weightBtn.classList.toggle('is-on', weightOn)
+    weightBtn.setAttribute('aria-pressed', String(weightOn))
+    refresh()
+  })
+  foot.append(hint, countEl, weightBtn, clearBtn, addBtn)
   pop.appendChild(foot)
 
   // item.key → { index: 고른 값(-1 = 빈칸), role, item } — 유형을 바꿔도 고른 것은 남는다.
@@ -547,17 +615,25 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     if (mode === 'unique') { refreshUnique(); return }
     const picks = [...selected.values()]
     const gp = gearPicked()
-    const n = picks.length + (usesOn() ? 1 : 0) + (gp ? gp.labels.length : 0)
+    const weightable = weightOn ? [...selected.keys()].filter((k) => parseWeight(weights.get(k) ?? '') != null).length : picks.length
+    const n = weightable + (usesOn() ? 1 : 0) + (gp ? 1 : 0)
     const parts = [] // { kind, text } — 칩 하나씩
     if (gp) for (const t of gp.labels) parts.push({ kind: 'value', text: t, tip: `${t} — 거래소 「${gp.req ? '요구사항' : '장비 필터'}」에 넣어요` })
     if (usesOn()) parts.push({ kind: 'value', text: `남은 횟수 ${tabletUses}+`, tip: `남은 사용 횟수가 ${tabletUses}회 이상인 서판을 찾아요` })
-    const valued = picks.filter((p) => p.index >= 0).length
-    const must = picks.filter((p) => p.role === 'and').length
+    paintWeight()
+    if (weightOn && picks.length) {
+      const wmin = parseWeightMin(weightMin)
+      const bad = [...selected.keys()].filter((k) => parseWeight(weights.get(k) ?? '') == null).length
+      parts.push({ kind: 'weight', text: wmin != null ? `가중 합계 ≥ ${wmin}` : '가중 합계',
+        tip: `${picks.length}개의 「수치 × 가중치」 합이 ${wmin != null ? `${wmin} 이상인` : '있는'} 아이템을 찾아요${bad ? `\n가중치가 0이거나 숫자가 아닌 ${bad}개는 넣지 않아요` : ''}` })
+    }
+    const valued = weightOn ? 0 : picks.filter((p) => p.index >= 0).length
+    const must = weightOn ? 0 : picks.filter((p) => p.role === 'and').length
     if (valued) parts.push({ kind: 'value', text: `값 ${valued}`, tip: `${valued}개는 고른 티어 값까지 채워 넣어요\n나머지는 값 칸을 비워 둬요` })
     if (must) parts.push({ kind: 'and', text: `필수 ${must}`, tip: `필수 ${must}개가 모두 붙은 아이템을 찾아요` })
     // OR 은 들어갈 그룹(접두·접미·타락)대로 센다
     const by = { 'or:prefix': 0, 'or:suffix': 0, 'or:skill': 0, or: 0 }
-    for (const p of picks) { const g = orGroupOf(p); if (g in by) by[g]++ }
+    if (!weightOn) for (const p of picks) { const g = orGroupOf(p); if (g in by) by[g]++ }
     for (const g of ['or:prefix', 'or:suffix', 'or:skill', 'or']) {
       if (!by[g]) continue
       const e = orGroups().get(g)
@@ -646,12 +722,14 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   let hintState = null
   /** 안내 — 고르기 전에는 고르는 법, 고른 뒤에는 넣는 법. 상태가 바뀔 때만 반짝인다. */
   const paintHint = (n, mutated = false) => {
-    const state = `${mode}|${n ? 'picked' : 'empty'}|${mutated}`
+    const state = `${mode}|${n ? 'picked' : 'empty'}|${mutated}|${weightOn}`
     if (state === hintState) return
     hintState = state
     hintText.textContent = mode === 'unique'
       ? (n ? '넣으면 유형·희귀도(고유)도 맞춰요' + (mutated ? ` · 「${MW.filter}」도 켜요` : '')
         : '이름으로 찾아 고르고 값을 넣으세요')
+      : weightOn
+        ? '체크한 속성이 「가중 합계」 그룹 하나로 들어가요 · 가중치와 합계 최소는 바로 위 줄에서 정해요'
       : n
         ? '「넣기」를 누르면 거래소 그룹에 들어가요 · 후보 중 최소 몇 개인지는 접두어·접미어 제목 줄에서 정해요'
         : '속성을 체크하면 후보로 들어가요 · 반드시 있어야 하면 행에서 「필수」를 누르세요'
@@ -783,6 +861,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       hidePageTip()
       baseRow.hidden = true
       gearRow.hidden = true
+      weightRow.hidden = true
+      weightBtn.hidden = true // 고유 모드는 줄마다 필수·후보로 넣는다 — 가중 합계는 비고유만
       tabs.hidden = true
       search.disabled = false
       search.placeholder = '이름·속성 검색 · 여러 개는 쉼표(,)로'
@@ -798,6 +878,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     search.setAttribute('aria-label', '속성 검색')
     renderBases()
     renderGear()
+    weightBtn.hidden = false
     hidePageTip() // 다시 그리면 툴팁을 띄운 행이 사라진다
     body.innerHTML = ''
     rows = []
@@ -1045,6 +1126,9 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   clearBtn.addEventListener('click', () => {
     if (mode === 'unique') { uniquePane.clear(); refresh(); return }
     selected.clear()
+    weights.clear()
+    for (const v of weightViews.values()) v.el.remove()
+    weightViews.clear()
     gear = { ...NO_GEAR }
     renderGear()
     rows.forEach(paintRow)
@@ -1066,7 +1150,11 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     // 다른 유형에서 고른 것이 섞이면 유형을 처음 고른 차례대로, 그 안에서는 목록 순서다.
     const chosen = [...selected.values()].sort((a, b) => a.batch - b.batch || a.pos - b.pos)
     // 하이브리드는 조건 둘로 펼쳐진다(각 문장의 티어 값)
-    const picks = uniquePicks(chosen.flatMap((p) => affixPicksOf(p.item, p.index, orGroupOf(p))))
+    // 가중 합계 — 모두 한 그룹에, 값은 가중치만(하이브리드는 두 조건 모두 같은 가중치). 가중치가 잘못된 줄은 넣지 않는다
+    const weightOf = (p) => parseWeight(weights.get(keyOf(p.item)) ?? '')
+    const picks = weightOn
+      ? uniquePicks(chosen.flatMap((p) => { const w = weightOf(p); return w == null ? [] : affixPicksOf(p.item, -1, 'weight').map((x) => ({ id: x.id, value: { weight: w }, role: 'weight' })) }))
+      : uniquePicks(chosen.flatMap((p) => affixPicksOf(p.item, p.index, orGroupOf(p))))
     // 서판 남은 사용 횟수 — 서판 종류와 상관없이 걸리는 유사 조건 하나(필수)
     if (usesOn()) picks.push({ id: TABLET_USES_ID, value: { min: tabletUses }, role: 'and' })
     const orMin = {}
@@ -1076,7 +1164,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     const classesPicked = [...new Set([...chosen.map((p) => p.cls), ...(usesOn() ? [TABLET_CLASS] : []), ...(gp ? [current.cls] : [])])]
     addBtn.disabled = true
     addBtn.textContent = '넣는 중…'
-    try { await onAdd(picks, { classes: classesPicked, orMin, ...(gp ? { gear: gp } : {}) }) } finally { close() }
+    const wmin = weightOn ? parseWeightMin(weightMin) : null
+    try { await onAdd(picks, { classes: classesPicked, orMin, ...(gp ? { gear: gp } : {}), ...(weightOn ? { weightMin: wmin } : {}) }) } finally { close() }
   })
   closeBtn.addEventListener('click', () => close())
   scrim.addEventListener('mousedown', () => close())

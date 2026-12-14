@@ -23,9 +23,11 @@
 //   misc — mutated는 함양 줄, corrupted: 'true'는 필수 타락 줄. relaxCorrupted: true는 타락 후보를 위해 기존 'false'만 푼다.
 //          유형 필터와 같은 길(그룹 컴포넌트의 updateFilter(index,{option}))을 쓴다(2026-09-23 라이브 확인: state.filters.mutated
 //          = {option:'true'}, 검색 요청 0).
-//   gear — { req?: {str|dex|int: {min?,max?}}, equip?: {damage|pdps|edps: {min}} } 속성 목록 창의 장비 조건(2026-12-14).
-//          요구사항(req_filters)·장비 필터(equipment_filters) 그룹 컴포넌트의 updateFilter(index,{min,max}) — 유형 필터와 같은 길.
-//          라이브 미확인: 두 그룹이 유형·기타 필터와 같은 컴포넌트라는 것은 추정이다. 못 찾으면 geared 가 비고 화면은 그대로다.
+//   gear — { equip?: {ar|ev|es|damage|pdps|edps: {min?,max?}} } 속성 목록 창의 장비 조건(2026-12-14, PoE2).
+//          장비 필터(equipment_filters) 그룹 컴포넌트의 updateFilter(index,{min,max}) — 유형 필터와 같은 길.
+//          라이브 미확인: 이 그룹이 유형·기타 필터와 같은 컴포넌트라는 것은 추정이다. 못 찾으면 geared 가 비고 화면은 그대로다.
+//   weight — { min: number|null } 가중 합계 그룹의 「최소」. role 'weight' 인 조건은 새 「가중 합계」 그룹(누른 그룹이 가중 합계면 그 그룹)에
+//          들어가고 값은 updateFilter(index,{weight}) 로 넣는다(조건 값 형식 { weight } 는 conditionSet 이 보존하는 형식). 라이브 미확인.
 //   item — { name, type } 고유 모드의 아이템 검색칸. 앱 루트의 setCurrentItem(entry) = commit("setItem",{name,type,disc,term})
 //          + save(!0) — 검색칸에서 고를 때 거래소가 부르는 것과 같다(2026-09-23 라이브 확인: 검색칸에 「탐욕의 포옹 바알 흉갑」,
 //          주소만 바뀌고 검색 요청 0). 검색칸 선택지에 **이름·베이스가 똑같은 항목**이 있을 때만 넣는다(「(유산)」 판보다 일반 판).
@@ -38,7 +40,8 @@
   const ID_RE = /^[a-z]+\.[a-z0-9_]+(?:\|\d+)?$/
   const MAX_ITEMS = 40
   // or:skill — 스킬 부여 후보(따로 개수 그룹). or:flag·or:manual — 수치 없는 속성·값 직접 입력 띠(affix-picker OWN_OR_SOURCES 와 같이 바꾼다)
-  const ROLES = new Set(['here', 'and', 'or', 'or:prefix', 'or:suffix', 'or:skill', 'or:flag', 'or:manual'])
+  // weight — 가중 합계 그룹(값은 { weight }). 한 요청의 weight 는 모두 한 그룹으로 간다(2026-12-14)
+  const ROLES = new Set(['here', 'and', 'or', 'or:prefix', 'or:suffix', 'or:skill', 'or:flag', 'or:manual', 'weight'])
   // or:alt<n> — 고유 모드에서 문구가 같은 조건 둘을 「둘 중 하나」로 넣는 줄마다의 개수 그룹(최소 1)
   const isRole = (r) => typeof r === 'string' && (ROLES.has(r) || /^or:alt\d{1,2}$/.test(r))
 
@@ -200,7 +203,7 @@
     return 'set'
   }
 
-  const GEAR_GROUPS = { req: { group: 'req_filters', ids: new Set(['str', 'dex', 'int']) }, equip: { group: 'equipment_filters', ids: new Set(['damage', 'pdps', 'edps']) } }
+  const GEAR_GROUPS = { equip: { group: 'equipment_filters', ids: new Set(['ar', 'ev', 'es', 'damage', 'pdps', 'edps']) } }
   const gearNum = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 100000
   /**
    * 장비 조건을 요구사항·장비 필터에 넣는다. 넣은 필터 id 와 꺼진 묶음이 있었는지를 돌려준다.
@@ -294,6 +297,12 @@
             vm = idx >= 0 ? groupVmAt(idx) : null
             if (!vm) { vm = await createGroup(home, 'and'); if (vm) created.push('and') }
           }
+        } else if (role === 'weight') {
+          // 가중 합계는 다른 그룹에 섞으면 뜻이 바뀐다 — 누른 그룹이 가중 합계일 때만 그 그룹, 아니면 새로 만든다
+          vm = homeType === 'weight' ? home : await createGroup(home, 'weight')
+          if (vm && vm !== home) created.push('weight')
+          const min = d.weight && typeof d.weight === 'object' ? d.weight.min : null
+          if (vm && typeof vm.updateFloat === 'function' && typeof min === 'number' && Number.isFinite(min)) vm.updateFloat('min', String(min))
         } else if (role === 'or' || role.startsWith('or:')) {
           // OR 은 다른 개수 그룹에 섞으면 그 그룹의 N 이 달라진다 — 누른 그룹이 개수 그룹이 아니면 새로 만든다.
           // 나눠 넣을 때는 누른 개수 그룹을 먼저 온 쪽 하나만 쓰고, 다른 쪽은 새 그룹을 만든다(한 그룹에 섞이면 나눈 뜻이 없다).
@@ -336,6 +345,11 @@
         const index = filtersNow().findIndex(matches)
         if (index < 0) { skipped.push({ id, reason: 'rejected' }); continue }
         added.push(id)
+        if (role === 'weight') {
+          const w = item.value && Number(item.value.weight)
+          if (Number.isFinite(w) && w !== 0 && typeof vm.updateFilter === 'function') { vm.updateFilter(index, { ...filtersNow()[index].value, weight: w }); valued.push(id) }
+          continue
+        }
         const value = cleanValue(item.value)
         if (!value || typeof vm.updateFilter !== 'function') continue
         vm.updateFilter(index, { ...filtersNow()[index].value, ...value })
