@@ -658,6 +658,23 @@ function pobEnsureStyle() {
   .ba-affix-base:hover { border-color: rgba(92,195,242,0.6) !important; color: #fff !important; }
   .ba-affix-base.is-on { background: rgba(92,195,242,0.22) !important; border-color: rgba(92,195,242,0.75) !important; color: #fff !important; }
   .ba-affix-base:focus-visible { outline: 2px solid #5cc3f2; outline-offset: 1px; }
+  /* 장비 조건 줄 — 베이스 칩 줄과 같은 판에 금빛으로(방어구 방어 유형 · 무기 피해·DPS 최소, 사용자 요청 2026-12-14) */
+  .ba-affix-gear { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin: -2px 18px 10px; padding: 7px 8px; border-radius: 10px;
+    background: rgba(243,207,139,0.06); box-shadow: inset 0 0 0 1px rgba(243,207,139,0.2); }
+  .ba-affix-gear[hidden] { display: none; }
+  .ba-affix-gear-label { margin-right: 4px; font: 700 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #f3cf8b; cursor: help; }
+  .ba-affix-gear-chip { height: 24px; padding: 0 10px !important; margin: 0 !important; border-radius: 999px !important; cursor: pointer;
+    border: 1px solid rgba(243,207,139,0.24) !important; background: transparent !important; color: #f1e3c4 !important;
+    font: 500 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+  @media (hover: hover) and (pointer: fine) { .ba-affix-gear-chip:hover { border-color: rgba(243,207,139,0.6) !important; color: #fff !important; } }
+  .ba-affix-gear-chip.is-on { background: rgba(243,207,139,0.2) !important; border-color: rgba(243,207,139,0.75) !important; color: #fff !important; }
+  .ba-affix-gear-chip:focus-visible { outline: 2px solid #f3cf8b; outline-offset: 1px; }
+  .ba-affix-gear-num { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; font: 600 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #f1e3c4; }
+  .ba-affix-gear-input { width: 76px; height: 26px; box-sizing: border-box; padding: 0 8px !important; margin: 0 !important; border-radius: 7px !important;
+    border: 1px solid rgba(243,207,139,0.28) !important; background: rgba(0,0,0,0.28) !important; color: #fff !important;
+    font: 600 12.5px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; font-variant-numeric: tabular-nums; }
+  .ba-affix-gear-input::placeholder { color: #8f89a8; }
+  .ba-affix-gear-input:focus-visible { outline: 2px solid #f3cf8b; outline-offset: 1px; }
 
   .ba-affix-body { overflow-y: auto; min-height: 0; padding: 4px 12px 8px 18px; border-top: 1px solid rgba(255,255,255,0.07);
     scrollbar-gutter: stable; }
@@ -1558,9 +1575,10 @@ async function openAffixesFor(group, btn) {
       // 동전은 유형 옵션이 없어 검색칸의 베이스를 고른다. 여러 부위가 섞이면 그대로 둔다.
       const coin = game === 'poe2' && meta?.classes?.length === 1 && meta.classes[0] === 'AssassinCoin' ? affixTable.AssassinCoin : null
       const item = coin ? { name: '', type: location.hostname === 'www.pathofexile.com' ? coin.en : coin.n } : null
-      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item })
+      const gear = meta?.gear ? { ...(meta.gear.req ? { req: meta.gear.req } : {}), ...(meta.gear.equip ? { equip: meta.gear.equip } : {}) } : null
+      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item, gear })
       LOG('속성 목록 — 넣기', JSON.stringify({ added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], error: res.error ?? null }))
-      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin }, label))
+      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin, gear }, label))
     },
     // 고유 — 지금 검색이 고유 검색(희귀도 고유이거나 이름 지정)이면 고유 모드로 연다
     uniques: uniqueTable,
@@ -1656,6 +1674,16 @@ function addResultMessage(res, label) {
   }
   if (typed.includes('rarity')) changed.push(res?.typeFilters?.rarity === 'unique' ? '희귀도 「고유」' : '희귀도 「모든 비고유」')
   if (changed.length) parts.push(`유형 필터도 맞췄어요 — ${changed.join(' · ')}.`)
+  // 장비 조건(방어 유형 → 요구사항 · 피해·DPS → 장비 필터). 꺼져 있거나 못 찾은 묶음은 직접 켜 달라고 한다
+  if (res?.gear) {
+    const geared = Array.isArray(res.geared) ? res.geared : []
+    const wanted = [...Object.keys(res.gear.req ?? {}), ...Object.keys(res.gear.equip ?? {})]
+    const where = res.gear.req ? '요구사항' : '장비 필터'
+    if (wanted.length && wanted.every((id) => geared.includes(id))) parts.push(`「${where}」 필터도 채웠어요.`)
+    else if (geared.length) parts.push(`「${where}」 필터 일부만 채웠어요 — 나머지는 직접 확인해 주세요.`)
+    else parts.push(`「${where}」 필터를 찾지 못했어요 — 그 묶음을 켠 뒤 다시 넣어 주세요.`)
+    if (res.gearOff) parts.push(`「${where}」 묶음이 꺼져 있어 검색에 쓰이지 않아요 — 묶음 앞 칸을 켜 주세요.`)
+  }
   // 고유 모드 — 아이템 검색칸. 거래소 검색칸 선택지에 없으면(새 고유·이름이 바뀐 고유) 직접 골라 달라고 한다
   const itemLabel = res?.item?.name || res?.item?.type
   if (itemLabel) {
@@ -1682,14 +1710,14 @@ function addResultMessage(res, label) {
 }
 
 const pendingAdds = new Map()
-/** @param {{misc?:object|null, item?:{name:string,type:string}|null}} [extra] 고유 모드 — 기타 필터 · 아이템 검색칸 */
-function requestAddStatFilters(token, items, typeFilters = null, orMin = null, { misc = null, item = null } = {}) {
+/** @param {{misc?:object|null, item?:{name:string,type:string}|null, gear?:{req?:object, equip?:object}|null}} [extra] 고유 모드 — 기타 필터 · 아이템 검색칸 · 장비 조건 */
+function requestAddStatFilters(token, items, typeFilters = null, orMin = null, { misc = null, item = null, gear = null } = {}) {
   return new Promise((resolve) => {
     const reqId = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
     // 필수·후보 그룹을 새로 만들면 그룹마다 최대 1초를 기다린다(stat-adder createGroup) — 넉넉히 둔다
     const timer = setTimeout(() => { pendingAdds.delete(reqId); resolve({ error: 'timeout', added: [], skipped: [] }) }, 6000)
     pendingAdds.set(reqId, (r) => { clearTimeout(timer); resolve(r) })
-    window.postMessage({ __baSource: 'ba-content', kind: 'add-stat-filters', reqId, token, items, ...(typeFilters ? { typeFilters } : {}), ...(orMin ? { orMin } : {}), ...(misc ? { misc } : {}), ...(item ? { item } : {}) }, location.origin)
+    window.postMessage({ __baSource: 'ba-content', kind: 'add-stat-filters', reqId, token, items, ...(typeFilters ? { typeFilters } : {}), ...(orMin ? { orMin } : {}), ...(misc ? { misc } : {}), ...(item ? { item } : {}), ...(gear ? { gear } : {}) }, location.origin)
   })
 }
 
