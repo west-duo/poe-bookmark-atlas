@@ -23,6 +23,9 @@
 //   misc — mutated는 함양 줄, corrupted: 'true'는 필수 타락 줄. relaxCorrupted: true는 타락 후보를 위해 기존 'false'만 푼다.
 //          유형 필터와 같은 길(그룹 컴포넌트의 updateFilter(index,{option}))을 쓴다(2026-09-23 라이브 확인: state.filters.mutated
 //          = {option:'true'}, 검색 요청 0).
+//   gear — { req?: {str|dex|int: {min?,max?}}, equip?: {damage|pdps|edps: {min}} } 속성 목록 창의 장비 조건(2026-12-14).
+//          요구사항(req_filters)·장비 필터(equipment_filters) 그룹 컴포넌트의 updateFilter(index,{min,max}) — 유형 필터와 같은 길.
+//          라이브 미확인: 두 그룹이 유형·기타 필터와 같은 컴포넌트라는 것은 추정이다. 못 찾으면 geared 가 비고 화면은 그대로다.
 //   item — { name, type } 고유 모드의 아이템 검색칸. 앱 루트의 setCurrentItem(entry) = commit("setItem",{name,type,disc,term})
 //          + save(!0) — 검색칸에서 고를 때 거래소가 부르는 것과 같다(2026-09-23 라이브 확인: 검색칸에 「탐욕의 포옹 바알 흉갑」,
 //          주소만 바뀌고 검색 요청 0). 검색칸 선택지에 **이름·베이스가 똑같은 항목**이 있을 때만 넣는다(「(유산)」 판보다 일반 판).
@@ -197,6 +200,38 @@
     return 'set'
   }
 
+  const GEAR_GROUPS = { req: { group: 'req_filters', ids: new Set(['str', 'dex', 'int']) }, equip: { group: 'equipment_filters', ids: new Set(['damage', 'pdps', 'edps']) } }
+  const gearNum = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 100000
+  /**
+   * 장비 조건을 요구사항·장비 필터에 넣는다. 넣은 필터 id 와 꺼진 묶음이 있었는지를 돌려준다.
+   * 「최대 0」을 넣는 칸은 최소를 지운다 — 남아 있으면 두 값이 엇갈린 빈 검색이 된다.
+   */
+  function applyGear(wanted) {
+    const geared = []
+    let off = false
+    if (!wanted || typeof wanted !== 'object') return { geared, off }
+    for (const [key, spec] of Object.entries(GEAR_GROUPS)) {
+      const values = wanted[key]
+      if (!values || typeof values !== 'object') continue
+      const group = filterGroupVm(spec.group)
+      if (!group || !Array.isArray(group.filters)) continue
+      if (group.state && group.state.disabled) off = true
+      for (const [id, v] of Object.entries(values)) {
+        if (!spec.ids.has(id) || !v || typeof v !== 'object') continue
+        const index = group.filters.findIndex((f) => f && f.id === id)
+        if (index < 0) continue
+        const now = (group.state && group.state.filters && group.state.filters[id]) || {}
+        const next = { ...now }
+        if (gearNum(v.min)) next.min = v.min
+        if (gearNum(v.max)) { next.max = v.max; delete next.min }
+        else if (gearNum(v.min) && next.max != null && next.max < v.min) delete next.max
+        group.updateFilter(index, next)
+        geared.push(id)
+      }
+    }
+    return { geared, off }
+  }
+
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== ORIGIN) return
     const d = e.data
@@ -219,9 +254,11 @@
     let typed = []
     let misced = []
     let named = false
+    let geared = []
+    let gearOff = false
     const reply = (error) => {
       try {
-        window.postMessage({ __baSource: 'ba-bridge', kind: 'stat-filters-added', reqId: d.reqId, added, valued, skipped, created, typed, misced, named, ...(error ? { error } : {}) }, ORIGIN)
+        window.postMessage({ __baSource: 'ba-bridge', kind: 'stat-filters-added', reqId: d.reqId, added, valued, skipped, created, typed, misced, named, geared, gearOff, ...(error ? { error } : {}) }, ORIGIN)
       } catch (_) {}
     }
     try {
@@ -233,6 +270,7 @@
       try { named = applyItem(d.item) } catch (_) { named = false }
       // 베이스 선택에 성공했을 때만 이전 장비 유형을 '모두'로 돌린다.
       try { typed = applyTypeFilters(named && d.item?.name === '' ? { ...d.typeFilters, category: null } : d.typeFilters) } catch (_) { typed = [] }
+      try { ({ geared, off: gearOff } = applyGear(d.gear)) } catch (_) { geared = [] }
 
       // 역할별 대상 그룹 — 필요할 때 한 번만 정한다(같은 요청에서 「필수」 여럿이 새 그룹 하나로 모이게).
       const targets = new Map()

@@ -15,6 +15,7 @@ import { createAffixBand, el } from './affix-picker-dom.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { uniqueMiscFilters } from '../lib/uniqueList.js'
 import { MULTI_TIP, MULTI_HINT_HTML } from './multiHint.js'
+import { DEFENCE_TYPES, WEAPON_FIELDS, gearKindOf, gearFilters } from '../lib/gearPresets.js'
 
 export const AFFIX_BTN_CLASS = 'ba-affix-btn'
 export const AFFIX_POP_CLASS = 'ba-affix-pop'
@@ -289,7 +290,9 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     if (cls === current.cls) return
     const base = rememberedBase(cls)
     current = { cls, base, list: listForClass(cls, base) }
+    gear = { ...NO_GEAR } // 장비 조건은 부위마다 뜻이 달라 유형을 바꾸면 비운다
     render()
+    refresh()
   }
   const doll = buildTypeDoll(doc, classes, { onPick: pickClass, game })
   // 이미 유형이 정해진 채 열면 접어서 시작한다 — 먼저 보여야 할 것은 속성 목록이다
@@ -302,6 +305,53 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   baseRow.setAttribute('role', 'group')
   baseRow.setAttribute('aria-label', '베이스')
   pop.appendChild(baseRow)
+
+  // ── 장비 조건 줄 — 방어구는 방어 유형(요구 능력치), 공격 무기는 피해·DPS 최소값(사용자 요청 2026-12-14). 규칙은 lib/gearPresets.js ──
+  // 속성을 고르지 않아도 이 조건만 「넣기」로 넣을 수 있다. 거래소의 요구사항·장비 필터에 들어간다.
+  const NO_GEAR = { defence: null, damage: '', pdps: '', edps: '' }
+  let gear = { ...NO_GEAR }
+  const gearRow = el(doc, 'div', 'ba-affix-gear')
+  gearRow.setAttribute('role', 'group')
+  gearRow.setAttribute('aria-label', '장비 조건')
+  pop.appendChild(gearRow)
+  const gearPicked = () => (mode === 'unique' ? null : gearFilters(current.cls, gear, game))
+  const renderGear = () => {
+    gearRow.innerHTML = ''
+    const kind = mode === 'unique' ? null : gearKindOf(current.cls, game)
+    gearRow.hidden = !kind
+    if (!kind) return
+    const label = el(doc, 'span', 'ba-affix-gear-label', kind === 'defence' ? '방어 유형' : '무기 최소')
+    label.dataset.tip = kind === 'defence'
+      ? '베이스의 방어 종류는 요구 능력치로 정해져요\n힘 = 방어도 · 민첩 = 회피 · 지능 = 에너지 보호막\n고른 능력치는 요구 1 이상, 나머지는 요구 0 으로 거래소 「요구사항」에 넣어요\n(요구 능력치가 아예 없는 저레벨 베이스는 빠져요)'
+      : '거래소 「장비 필터」의 피해·물리 DPS·원소 DPS 최소값으로 넣어요\n비워 둔 칸은 넣지 않아요'
+    gearRow.appendChild(label)
+    if (kind === 'defence') {
+      for (const c of [{ key: null, label: '상관없음' }, ...DEFENCE_TYPES]) {
+        const b = el(doc, 'button', 'ba-affix-gear-chip', c.label)
+        b.type = 'button'
+        const on = (gear.defence ?? null) === c.key
+        b.classList.toggle('is-on', on)
+        b.setAttribute('aria-pressed', String(on))
+        b.addEventListener('click', () => { gear = { ...gear, defence: c.key }; renderGear(); refresh() })
+        gearRow.appendChild(b)
+      }
+      return
+    }
+    for (const f of WEAPON_FIELDS) {
+      const box = el(doc, 'label', 'ba-affix-gear-num')
+      const input = el(doc, 'input', 'ba-affix-gear-input')
+      input.type = 'number'
+      input.min = '0'
+      input.step = 'any'
+      input.inputMode = 'decimal'
+      input.placeholder = '최소'
+      input.value = gear[f.key]
+      input.dataset.field = f.key
+      input.addEventListener('input', () => { gear = { ...gear, [f.key]: input.value }; refresh() })
+      box.append(el(doc, 'span', 'ba-affix-gear-name', f.label), input)
+      gearRow.appendChild(box)
+    }
+  }
 
   const body = el(doc, 'div', 'ba-affix-body')
   pop.appendChild(body)
@@ -488,8 +538,10 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const refresh = () => {
     if (mode === 'unique') { refreshUnique(); return }
     const picks = [...selected.values()]
-    const n = picks.length + (usesOn() ? 1 : 0)
+    const gp = gearPicked()
+    const n = picks.length + (usesOn() ? 1 : 0) + (gp ? gp.labels.length : 0)
     const parts = [] // { kind, text } — 칩 하나씩
+    if (gp) for (const t of gp.labels) parts.push({ kind: 'value', text: t, tip: `${t} — 거래소 「${gp.req ? '요구사항' : '장비 필터'}」에 넣어요` })
     if (usesOn()) parts.push({ kind: 'value', text: `남은 횟수 ${tabletUses}+`, tip: `남은 사용 횟수가 ${tabletUses}회 이상인 서판을 찾아요` })
     const valued = picks.filter((p) => p.index >= 0).length
     const must = picks.filter((p) => p.role === 'and').length
@@ -722,6 +774,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       // 고유 — 탭·베이스 칩은 쓰지 않는다. 검색어가 있으면 모든 유형에서 이름·속성으로 찾는다.
       hidePageTip()
       baseRow.hidden = true
+      gearRow.hidden = true
       tabs.hidden = true
       search.disabled = false
       search.placeholder = '이름·속성 검색 · 여러 개는 쉼표(,)로'
@@ -736,6 +789,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     search.placeholder = '속성 검색 · 여러 개는 쉼표(,)로'
     search.setAttribute('aria-label', '속성 검색')
     renderBases()
+    renderGear()
     hidePageTip() // 다시 그리면 툴팁을 띄운 행이 사라진다
     body.innerHTML = ''
     rows = []
@@ -983,6 +1037,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   clearBtn.addEventListener('click', () => {
     if (mode === 'unique') { uniquePane.clear(); refresh(); return }
     selected.clear()
+    gear = { ...NO_GEAR }
+    renderGear()
     rows.forEach(paintRow)
     refresh()
   })
@@ -996,7 +1052,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       try { await onAddUnique(sel) } finally { close() }
       return
     }
-    if (!selected.size && !usesOn()) return
+    const gp = gearPicked()
+    if (!selected.size && !usesOn() && !gp) return
     // 고른 순서가 아니라 목록 순서(접두 → 접미 → 타락)로 넣는다 — 체크한 순서는 사용자도 기억하지 못한다.
     // 다른 유형에서 고른 것이 섞이면 유형을 처음 고른 차례대로, 그 안에서는 목록 순서다.
     const chosen = [...selected.values()].sort((a, b) => a.batch - b.batch || a.pos - b.pos)
@@ -1007,10 +1064,11 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     const orMin = {}
     for (const [g, e] of orGroups()) orMin[g] = orMinOf(g, e.max)
     // 고른 속성이 온 유형들 — 하나뿐이면 부르는 쪽이 거래소 아이템 유형을 그 유형으로 맞출 수 있다
-    const classesPicked = [...new Set([...chosen.map((p) => p.cls), ...(usesOn() ? [TABLET_CLASS] : [])])]
+    // 장비 조건은 지금 보고 있는 유형의 것이다 — 그 유형도 거래소 아이템 유형을 맞출 근거에 넣는다
+    const classesPicked = [...new Set([...chosen.map((p) => p.cls), ...(usesOn() ? [TABLET_CLASS] : []), ...(gp ? [current.cls] : [])])]
     addBtn.disabled = true
     addBtn.textContent = '넣는 중…'
-    try { await onAdd(picks, { classes: classesPicked, orMin }) } finally { close() }
+    try { await onAdd(picks, { classes: classesPicked, orMin, ...(gp ? { gear: gp } : {}) }) } finally { close() }
   })
   closeBtn.addEventListener('click', () => close())
   scrim.addEventListener('mousedown', () => close())
