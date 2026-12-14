@@ -7,6 +7,13 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## 즉시 구입 가격 화폐 기본값 설정 (2026-12-14, 미배포)
+
+- 제보: PoE2 거래소 기본 「엑잘티드 오브 상당 아이템」은 거래소 환율이 어긋난 다른 화폐(기회의 오브 등) 매물이 엑잘 1개보다 싸게 섞여 보인다.
+- 패널 설정 「즉시 구입 가격」(PoE2 전용): 거래소 기본 / 엑잘티드 / 엑잘·신성 / 신성. 저장 키 `uiPriceCurrency`, 기본 null(종전 동작). 옵션 id 는 카카오 `/api/trade2/data/filters` 실측값(`exalted`·`exalted_divine`·`divine`).
+- 새 검색 화면(주소에 검색 id·`?q=` 없음)에서 화폐 칸이 기본이고 최소·최대가 비었을 때만 한 번 바꾼다. 북마크로 연 검색은 건드리지 않는다. 경로: `src/content/price-default.js` → MAIN `stat-adder.js` 의 `set-price-option`(trade_filters 그룹 `updateFilter(index,{option})`, 유형 필터와 같은 길). 규칙은 `src/lib/priceDefault.js`.
+- ⏳ 라이브 미검증 — trade_filters 그룹 컴포넌트가 유형·기타 필터와 같은 메서드를 갖는다는 것은 추정이다(유형·기타는 라이브 확인됨). 실패하면 아무것도 바꾸지 않는다(종전과 같음). 그룹이 접혀 그려지지 않으면 6초간 재시도 후 포기. 설정 둘러보기 투어에는 넣지 않았다.
+
 ## v1.1.1 스토어 심사 요청 (2026-12-13)
 
 - 사용자가 1.1.1 심사를 요청했다. 스토어 승인과 게시 여부는 미확인이다. 기존 1.1.0 후보(#162)는 제출본이 아니다.

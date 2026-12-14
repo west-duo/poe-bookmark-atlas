@@ -19,6 +19,7 @@ import { renderSetsBar } from '../lib/pageSets.js'
 import { addHistory, markUsedByUrl, ensureSchema, backfillQuery, isWatched, addWatch, removeWatch, listWatched, listConditionSets, WATCH_CAP } from '../store/store.js'
 import { mountPanel } from './panel/panel.js'
 import { initFuzzyPrefix } from './fuzzyPrefix.js'
+import { initPriceDefault } from './price-default.js'
 import { buildPobText } from '../lib/pobExport.js'
 import { attachTierChips, rowStatText } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
@@ -2026,6 +2027,7 @@ function hideTourDemo() {
 }
 
 initFuzzyPrefix()
+initPriceDefault(game)
 const panel = mountPanel({
   game,
   league: leagueFromPath(location.pathname, game), // 못 읽으면 null — 패널이 Standard 를 현재 리그로 믿지 않게
