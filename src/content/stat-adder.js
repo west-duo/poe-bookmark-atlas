@@ -223,8 +223,8 @@
         const now = (group.state && group.state.filters && group.state.filters[id]) || {}
         const next = { ...now }
         if (gearNum(v.min)) next.min = v.min
-        if (gearNum(v.max)) { next.max = v.max; delete next.min }
-        else if (gearNum(v.min) && next.max != null && next.max < v.min) delete next.max
+        if (gearNum(v.max)) { next.max = v.max; next.min = undefined }
+        else if (gearNum(v.min)) next.max = undefined
         group.updateFilter(index, next)
         geared.push(id)
       }

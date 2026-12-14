@@ -12,10 +12,13 @@
 /** 방어 유형을 고를 수 있는 부위 — 같은 부위 안에서 여섯 갈래가 모두 있는 곳만. 방패·버클러·포커스는 베이스 묶음이 이미 갈래다. */
 const DEFENCE_CLASSES = new Set(['Helmet', 'Body_Armour', 'Gloves', 'Boots'])
 
-/** 피해·DPS 칸을 보일 무기 — 공격 무기만. PoE2 지팡이·셉터·마법봉·덫 도구는 공격 피해가 없다. PoE1 은 마법봉·셉터·지팡이도 공격 무기다. */
+/**
+ * 피해·DPS 칸을 보일 무기 — PoE2 공격 무기만. PoE2 지팡이·셉터·마법봉·덫 도구는 공격 피해가 없다.
+ * PoE1 은 보이지 않는다: PoE1 거래소는 무기 수치를 equipment_filters 가 아닌 다른 묶음(weapon_filters 로 추정)에 두는데,
+ * 그 id 를 아직 실측하지 않았다. 넣지 못할 칸을 보여 주느니 숨긴다(독립 검토 2026-12-14).
+ */
 const ATTACK_WEAPONS = {
   poe2: new Set(['Claw', 'Dagger', 'One_Hand_Sword', 'One_Hand_Axe', 'One_Hand_Mace', 'Spear', 'Flail', 'Two_Hand_Sword', 'Two_Hand_Axe', 'Two_Hand_Mace', 'Warstaff', 'Talisman', 'Bow', 'Crossbow']),
-  poe1: new Set(['Claw', 'Dagger', 'Rune_Dagger', 'One_Hand_Sword', 'Thrusting_One_Hand_Sword', 'One_Hand_Axe', 'One_Hand_Mace', 'Sceptre', 'Two_Hand_Sword', 'Two_Hand_Axe', 'Two_Hand_Mace', 'Staff', 'Warstaff', 'Bow', 'Wand']),
 }
 
 // 라벨은 게임 속성 문구의 표기(「일반 방어도, 회피, 에너지 보호막 #% 증가」)를 따른다(§30).
@@ -41,7 +44,7 @@ const MAX_VALUE = 100000
 /** 이 부위에서 보일 칸 — 'defence' · 'weapon' · null */
 export function gearKindOf(cls, game = 'poe2') {
   if (DEFENCE_CLASSES.has(cls)) return 'defence'
-  if ((ATTACK_WEAPONS[game] ?? ATTACK_WEAPONS.poe2).has(cls)) return 'weapon'
+  if (ATTACK_WEAPONS[game]?.has(cls)) return 'weapon'
   return null
 }
 
@@ -73,7 +76,7 @@ export function gearFilters(cls, gear, game = 'poe2') {
     const n = gearNumber(gear[f.key])
     if (n == null) continue
     equip[f.key] = { min: n }
-    labels.push(`${f.label} ${n}+`)
+    labels.push(`${f.label} ≥ ${n}`)
   }
   return labels.length ? { equip, labels } : null
 }

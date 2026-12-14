@@ -10,12 +10,13 @@ describe('gearFilters — 속성 목록 창의 장비 조건', () => {
     expect(gearFilters('Helmet', { defence: null })).toBe(null)
   })
   it('무기는 적은 칸만 장비 필터 최소값으로, 0·글자는 넣지 않는다', () => {
-    expect(gearFilters('Bow', { pdps: '250', edps: '0', damage: 'abc' })).toEqual({ equip: { pdps: { min: 250 } }, labels: ['물리 DPS 250+'] })
+    expect(gearFilters('Bow', { pdps: '250', edps: '0', damage: 'abc' })).toEqual({ equip: { pdps: { min: 250 } }, labels: ['물리 DPS ≥ 250'] })
     expect(gearFilters('Bow', { damage: '' })).toBe(null)
   })
   it('칸이 없는 부위·마법 무기에는 넣지 않는다', () => {
     expect(gearKindOf('Wand', 'poe2')).toBe(null)
-    expect(gearKindOf('Wand', 'poe1')).toBe('weapon')
+    expect(gearKindOf('Bow', 'poe1')).toBe(null) // PoE1 무기 묶음 id 미실측
+    expect(gearKindOf('Gloves', 'poe1')).toBe('defence')
     expect(gearKindOf('Ring')).toBe(null)
     expect(gearFilters('Ring', { defence: 'ev' })).toBe(null)
   })

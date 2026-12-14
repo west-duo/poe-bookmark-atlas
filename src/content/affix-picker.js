@@ -324,17 +324,25 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     label.dataset.tip = kind === 'defence'
       ? '베이스의 방어 종류는 요구 능력치로 정해져요\n힘 = 방어도 · 민첩 = 회피 · 지능 = 에너지 보호막\n고른 능력치는 요구 1 이상, 나머지는 요구 0 으로 거래소 「요구사항」에 넣어요\n(요구 능력치가 아예 없는 저레벨 베이스는 빠져요)'
       : '거래소 「장비 필터」의 피해·물리 DPS·원소 DPS 최소값으로 넣어요\n비워 둔 칸은 넣지 않아요'
+    bindPageTip(label, { placement: 'below' })
     gearRow.appendChild(label)
     if (kind === 'defence') {
+      const chips = []
+      const paintChips = () => {
+        for (const { b, key } of chips) {
+          const on = (gear.defence ?? null) === key
+          b.classList.toggle('is-on', on)
+          b.setAttribute('aria-pressed', String(on))
+        }
+      }
       for (const c of [{ key: null, label: '상관없음' }, ...DEFENCE_TYPES]) {
         const b = el(doc, 'button', 'ba-affix-gear-chip', c.label)
         b.type = 'button'
-        const on = (gear.defence ?? null) === c.key
-        b.classList.toggle('is-on', on)
-        b.setAttribute('aria-pressed', String(on))
-        b.addEventListener('click', () => { gear = { ...gear, defence: c.key }; renderGear(); refresh() })
+        b.addEventListener('click', () => { gear = { ...gear, defence: c.key }; paintChips(); refresh() })
+        chips.push({ b, key: c.key })
         gearRow.appendChild(b)
       }
+      paintChips()
       return
     }
     for (const f of WEAPON_FIELDS) {
