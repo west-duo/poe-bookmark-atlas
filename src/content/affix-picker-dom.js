@@ -87,6 +87,10 @@ export function numField(doc, { value = '', placeholder = '', step = 1, min = 0,
     e.preventDefault()
     bump(e.deltaY < 0 ? 1 : -1, e.shiftKey)
   }, { passive: false })
+  input.addEventListener('input', () => wrap.classList.toggle('is-bad', input.validity.badInput))
   wrap.append(input, steps)
   return { el: wrap, input }
 }
+
+/** 숫자칸 글자 — 형식이 틀리면 브라우저가 value 를 '' 로 주므로 '?' 로 돌려 「비움(기본값)」과 가른다 */
+export const numText = (input) => (input.validity?.badInput ? '?' : input.value)

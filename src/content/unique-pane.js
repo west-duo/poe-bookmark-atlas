@@ -13,7 +13,7 @@ import { fuzzyAlternatives, createFuzzyScorer } from '../lib/fuzzySearch.js'
 import { bindPageTip } from './page-tip.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { groupByCategory } from '../lib/affixCategory.js'
-import { createAffixBand, el } from './affix-picker-dom.js'
+import { createAffixBand, el, numField } from './affix-picker-dom.js'
 import vaalOrbIcon from '../icons/vaal-cultivation-orb.png'
 
 const STATE_TIP = {
@@ -361,14 +361,14 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     // 매물에서 본 줄은 거래소 문구(「증가」)로 보여 문구로는 가릴 수 없다 — 값이 음수면 알린다
     // 풀의 줄은 거래소 문구 그대로라(「… #% 감소」 조건의 값은 양수) 범위가 없으면 안내하지 않는다(독립 검토 2026-09-24)
     const negTip = valued && range && range.max <= 0 && (kind === 'o' || /감소|감폭|감속/.test(line.t)) ? '거래소는 감소를 음수로 받아요\n예) 20% 감소 → -20' : null
+    // 테마 숫자칸(▲▼·방향키·휠) — 비어 있으면 범위 끝값(placeholder)에서 올리고 내린다
     const num = (k) => {
-      const input = el(doc, 'input', 'ba-uq-num')
-      input.type = 'number'
-      input.step = 'any'
-      input.inputMode = 'decimal'
-      input.setAttribute('aria-label', `${line.t} ${k === 'min' ? '최소' : '최대'}`)
+      const f = numField(doc, { placeholder: valued && range ? String(range[k]) : '', label: `${line.t.replace(/\n/g, ' ')} ${k === 'min' ? '최소' : '최대'}`, min: null, step: 1, className: 'ba-uq-numf' })
+      const input = f.input
+      input.classList.add('ba-uq-num')
       input.disabled = !valued
-      if (valued && range) input.placeholder = String(range[k])
+      f.el.classList.toggle('is-disabled', !valued)
+      for (const b of f.el.querySelectorAll('button')) b.disabled = !valued
       if (negTip) { input.dataset.tip = negTip; bindPageTip(input, { placement: 'below' }) }
       if (mine?.[k] != null) input.value = String(mine[k])
       // 값을 치면 그 줄을 고른 것으로 본다 — 체크를 따로 누르지 않아도 된다
@@ -380,10 +380,12 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
         paintRoles()
         changed()
       })
-      return input
+      return { input, el: f.el }
     }
-    const min = num('min')
-    const max = num('max')
+    const minF = num('min')
+    const maxF = num('max')
+    const min = minF.input
+    const max = maxF.input
     const roles = el(doc, 'span', 'ba-uq-roles')
     const roleBtns = ['and', 'or'].map((role) => {
       const b = el(doc, 'button', 'ba-uq-role', role === 'and' ? '필수' : '후보')
@@ -429,7 +431,7 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     if (mutated) r.classList.add('is-mutated')
     r.dataset.key = key
     swapChip(e, kind, line, i, text)
-    r.append(box, text, min, max, roles)
+    r.append(box, text, minF.el, maxF.el, roles)
     return r
   }
 

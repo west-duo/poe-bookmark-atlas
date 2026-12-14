@@ -11,7 +11,7 @@ import { groupByCategory } from '../lib/affixCategory.js'
 import { bindPageTip, hidePageTip } from './page-tip.js'
 import { buildTypeDoll } from './affix-type-doll.js'
 import { createUniquePane } from './unique-pane.js'
-import { createAffixBand, el, numField } from './affix-picker-dom.js'
+import { createAffixBand, el, numField, numText } from './affix-picker-dom.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { uniqueMiscFilters } from '../lib/uniqueList.js'
 import { MULTI_TIP, MULTI_HINT_HTML } from './multiHint.js'
@@ -320,7 +320,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const gearNum = (key, label) => {
     const f = numField(doc, { value: gear[key], placeholder: '최소', label: `${label} 최소`, step: 10, className: 'ba-num--gold' })
     f.input.dataset.field = key
-    f.input.addEventListener('input', () => { gear = { ...gear, [key]: f.input.value }; refresh() })
+    f.input.addEventListener('input', () => { gear = { ...gear, [key]: numText(f.input) }; refresh() })
     const box = el(doc, 'label', 'ba-affix-gear-num')
     box.append(el(doc, 'span', 'ba-affix-gear-name', label), f.el)
     return box
@@ -392,7 +392,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const weightList = el(doc, 'span', 'ba-affix-wsum-list')
   const weightEmpty = el(doc, 'span', 'ba-affix-wsum-empty', '합칠 속성을 체크하세요')
   const weightMinField = numField(doc, { value: '', placeholder: '없음', label: '가중 합계 최소', step: 1, min: null, className: 'ba-num--weight' })
-  weightMinField.input.addEventListener('input', () => { weightMin = weightMinField.input.value; refresh() })
+  weightMinField.input.addEventListener('input', () => { weightMin = numText(weightMinField.input); refresh() })
   const weightMinBox = el(doc, 'label', 'ba-affix-wsum-min')
   weightMinBox.append(el(doc, 'span', 'ba-affix-wsum-min-name', '합계 최소'), weightMinField.el)
   weightRow.append(weightLabel, weightList, weightEmpty, weightMinBox)
@@ -411,12 +411,12 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
         const name = el(doc, 'span', 'ba-affix-wsum-name', text)
         name.title = text
         const f = numField(doc, { value: weights.get(k) ?? '', placeholder: '1', label: `${text} 가중치`, step: 1, min: null, className: 'ba-num--weight' })
-        f.input.addEventListener('input', () => { weights.set(k, f.input.value); f.el.classList.toggle('is-bad', parseWeight(f.input.value) == null); refresh() })
+        f.input.addEventListener('input', () => { weights.set(k, numText(f.input)); f.el.classList.toggle('is-bad', parseWeight(weights.get(k)) == null); refresh() })
         box.append(name, el(doc, 'span', 'ba-affix-wsum-x', '×'), f.el)
         v = { el: box, input: f.input }
         weightViews.set(k, v)
+        weightList.appendChild(v.el) // 새 칸만 붙인다 — 이미 붙은 칸을 다시 붙이면 떼었다 붙는 사이 포커스가 빠진다(독립 검토)
       }
-      weightList.appendChild(v.el) // 선택 순서대로 다시 줄 세운다(이미 있는 요소는 옮기기만 한다)
     }
     weightEmpty.hidden = keys.length > 0
   }
@@ -615,7 +615,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     if (mode === 'unique') { refreshUnique(); return }
     const picks = [...selected.values()]
     const gp = gearPicked()
-    const n = picks.length + (usesOn() ? 1 : 0) + (gp ? gp.labels.length : 0)
+    const weightable = weightOn ? [...selected.keys()].filter((k) => parseWeight(weights.get(k) ?? '') != null).length : picks.length
+    const n = weightable + (usesOn() ? 1 : 0) + (gp ? 1 : 0)
     const parts = [] // { kind, text } — 칩 하나씩
     if (gp) for (const t of gp.labels) parts.push({ kind: 'value', text: t, tip: `${t} — 거래소 「${gp.req ? '요구사항' : '장비 필터'}」에 넣어요` })
     if (usesOn()) parts.push({ kind: 'value', text: `남은 횟수 ${tabletUses}+`, tip: `남은 사용 횟수가 ${tabletUses}회 이상인 서판을 찾아요` })
@@ -1126,6 +1127,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     if (mode === 'unique') { uniquePane.clear(); refresh(); return }
     selected.clear()
     weights.clear()
+    for (const v of weightViews.values()) v.el.remove()
+    weightViews.clear()
     gear = { ...NO_GEAR }
     renderGear()
     rows.forEach(paintRow)

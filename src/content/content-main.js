@@ -1044,11 +1044,12 @@ function pobEnsureStyle() {
   .ba-uq-check:checked::before { content: ""; width: 8px; height: 4px; border: 2px solid #150f2b; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
   .ba-uq-check:disabled { opacity: .35; cursor: default; }
   .ba-uq-check:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
-  .ba-uq-num { width: 100%; height: 26px; padding: 0 7px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.3);
-    color: #fff; font: 600 12px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; appearance: textfield; }
-  .ba-uq-num::placeholder { color: #5f5a78; }
-  .ba-uq-num:focus { outline: none; border-color: rgba(167,139,250,0.6); box-shadow: 0 0 0 3px rgba(167,139,250,0.15); }
-  .ba-uq-num:disabled { opacity: .3; }
+  /* 고유 창 값 칸 — 공용 숫자칸(.ba-num)을 칸 폭에 맞춘다 */
+  .ba-uq-numf { width: 100%; min-width: 0; }
+  .ba-uq-numf .ba-num-input { flex: 1 1 auto; width: 0; font-size: 12px !important; }
+  .ba-uq-numf .ba-num-input::placeholder { color: #5f5a78; }
+  .ba-uq-numf.is-disabled { opacity: .3; }
+  .ba-uq-numf.is-disabled .ba-num-step { cursor: default; }
   .ba-uq-roles { display: inline-flex; gap: 4px; justify-content: flex-end; }
   .ba-uq-role { height: 22px; padding: 0 7px !important; margin: 0 !important; border-radius: 6px !important; cursor: pointer;
     border: 1px solid rgba(255,255,255,0.12) !important; background: transparent !important; color: #8f89a8 !important;
@@ -1618,7 +1619,7 @@ async function openAffixesFor(group, btn) {
       const weight = meta && 'weightMin' in meta ? { min: meta.weightMin } : null
       const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item, gear, weight })
       LOG('속성 목록 — 넣기', JSON.stringify({ added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], error: res.error ?? null }))
-      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin, gear, weight }, label))
+      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin, gear, weight, weightIds: picks.filter((p) => p.role === 'weight').map((p) => p.id) }, label))
     },
     // 고유 — 지금 검색이 고유 검색(희귀도 고유이거나 이름 지정)이면 고유 모드로 연다
     uniques: uniqueTable,
@@ -1693,9 +1694,13 @@ function addResultMessage(res, label) {
   const valued = Array.isArray(res?.valued) ? res.valued.length : 0
   const created = Array.isArray(res?.created) ? res.created : []
   const spread = created.length || (Array.isArray(res?.roles) && res.roles.some((r) => r !== 'here'))
-  if (added && res?.weight) {
+  const weightIds = new Set(Array.isArray(res?.weightIds) ? res.weightIds : [])
+  const weightAdded = res?.weight ? res.added.filter((id) => weightIds.has(id)).length : 0
+  if (weightAdded) {
     const min = res.weight.min
-    parts.push(`속성 ${added}개를 「가중 합계${min != null ? `(최소 ${min})` : ''}」 그룹에 넣었어요.${valued < added ? ` ${added - valued}개는 가중치가 들어가지 않았어요 — 그룹에서 확인해 주세요.` : ''}`)
+    const weightValued = (res.valued ?? []).filter((id) => weightIds.has(id)).length
+    parts.push(`속성 ${weightAdded}개를 「가중 합계${min != null ? `(최소 ${min})` : ''}」 그룹에 넣었어요.${weightValued < weightAdded ? ` ${weightAdded - weightValued}개는 가중치가 들어가지 않았어요 — 그룹에서 확인해 주세요.` : ''}`)
+    if (added > weightAdded) parts.push(`${added - weightAdded}개는 필수 조건으로 넣었어요.`)
   } else if (added) parts.push(`속성 ${added}개를 ${spread ? '넣었어요' : `${label}에 넣었어요`}.${valued ? ` ${valued}개는 고른 값까지 채웠어요.` : ' 값은 티어 칩으로 고르세요.'}`)
   if (created.includes('and')) parts.push('필수 조건용 「모두 만족」 그룹을 만들었어요.')
   // 고유 모드 — 문구가 같은 조건 둘을 「둘 중 하나」로 넣은 줄은 줄마다 개수 그룹을 하나씩 만든다(stat-adder 가 'alt' 로 알린다)
