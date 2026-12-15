@@ -93,4 +93,9 @@ export function numField(doc, { value = '', placeholder = '', step = 1, min = 0,
 }
 
 /** 숫자칸 글자 — 형식이 틀리면 브라우저가 value 를 '' 로 주므로 '?' 로 돌려 「비움(기본값)」과 가른다 */
+/** 베타 칩 — 실제 거래소에서 충분히 확인하지 못한 기능에 붙인다. 스크린 리더는 이름 뒤에 「베타」로 읽는다 */
+export function betaChip(doc) {
+  return el(doc, 'span', 'ba-beta-chip', '베타')
+}
+
 export const numText = (input) => (input.validity?.badInput ? '?' : input.value)

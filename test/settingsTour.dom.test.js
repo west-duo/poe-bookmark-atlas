@@ -174,7 +174,7 @@ describe('둘러보기로 데려오는 신호', () => {
     const card = await waitForTour(2500) // 1.2초 뒤에 뜬다
     expect(card, '새로워진 기능 안내가 안 떴다 — 스텝의 since 가 WHATS_NEW_VERSION 과 어긋났을 수 있다').not.toBeNull()
     expect(card.querySelector('.ba-tour-step').textContent).toContain('새로워진 기능')
-    // 1.1.0 소식은 리그 이관 띠 하나다(두 게임 공통) — 멈춤·남음·옮길 수 없는 이유는 화면만 봐선 고장으로 읽힌다.
+    // 1.2.0 소식은 게임별 가중 합계 스텝 하나다(이 화면은 PoE2 — 가중 합계와 장비 조건).
     // 순서·개수를 숫자로 박지 않는다: 스텝을 하나 넣을 때마다 깨지고, 정작 봐야 할 건
     // "무엇이 들어 있고 어디서 끝나는가"다.
     const titles = []
@@ -187,8 +187,7 @@ describe('둘러보기로 데려오는 신호', () => {
       next.click()
       await new Promise((r) => setTimeout(r, 40))
     }
-    expect(titles, '리그 이관 소식 하나만 떠야 한다').toEqual(['새 리그가 열리면 — 북마크 한 번에 옮기기'])
-    expect(root.querySelector('.ba-tour-card .ba-tour-mock .ba-migfail'), '예시 그림(옮길 수 없음 카드)이 없다').not.toBeNull()
+    expect(titles, 'PoE2 가중 합계 소식 하나만 떠야 한다').toEqual(['속성 목록 — 가중 합계(베타)와 장비 조건'])
   })
 
   it('한 번 본 사람에게는 다시 뜨지 않고, 투어가 끝나면 모달도 닫힌다', async () => {
