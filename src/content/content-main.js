@@ -712,6 +712,10 @@ function pobEnsureStyle() {
   @media (hover: hover) and (pointer: fine) { .ba-affix-wsum-toggle:hover { color: #fff !important; border-color: rgba(232,121,249,0.6) !important; } }
   .ba-affix-wsum-toggle.is-on { background: rgba(232,121,249,0.22) !important; border-color: rgba(232,121,249,0.75) !important; color: #fff !important; }
   .ba-affix-wsum-toggle:focus-visible { outline: 2px solid #e879f9; outline-offset: 2px; }
+  /* 베타 칩 — 실제 거래소에서 충분히 확인하지 못한 기능(가중 합계) 이름 옆에 */
+  .ba-beta-chip { display: inline-block; margin-left: 6px; padding: 2px 5px; border-radius: 5px; vertical-align: 1px;
+    font: 700 10px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; letter-spacing: 0.02em;
+    color: #e8e4f0; background: rgba(255,255,255,0.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.3); }
 
   .ba-affix-body { overflow-y: auto; min-height: 0; padding: 4px 12px 8px 18px; border-top: 1px solid rgba(255,255,255,0.07);
     scrollbar-gutter: stable; }
