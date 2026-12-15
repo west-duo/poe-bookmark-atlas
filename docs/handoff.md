@@ -10,7 +10,7 @@ POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확
 ## 1.2.0 릴리즈 · 가중 합계 베타 표시 (2026-12-15)
 
 - 반영: #169 develop 머지 `bd9f48b` → main 을 같은 커밋으로 앞감기(사용자 승인) · 태그 `v1.2.0`(같은 커밋) · [GitHub 릴리즈](https://github.com/west-duo/poe-bookmark-atlas/releases/tag/v1.2.0)(본문 = 업데이트 노트). 실린 것 #165~#169.
-- 스토어 제출 파일 `deploy/poe-bookmark-atlas-1.2.0.zip`(43개 파일, 878,439바이트, SHA-256 e5f390dc15c3e36e80c6d6dcc6943c4b5c117c7b1ae5086639bdc244c5028668 — #169 작업본 dist, 트리가 머지본과 같음) · 노트 `deploy/RELEASE-1.2.0.md`. **스토어 업로드·심사 제출은 사용자 몫, 미확인.**
+- 스토어 제출 파일 `deploy/poe-bookmark-atlas-1.2.0.zip`(43개 파일, 878,439바이트, SHA-256 e5f390dc15c3e36e80c6d6dcc6943c4b5c117c7b1ae5086639bdc244c5028668 — #169 작업본 dist, 트리가 머지본과 같음) · 노트 `deploy/RELEASE-1.2.0.md`. **2026-12-15 사용자가 스토어 업로드·심사 제출함 — 승인·게시는 미확인.**
 
 - **가중 합계는 베타로 낸다**(사용자 결정 2026-12-15) — 라이브 거래소에서 weight 그룹 경로를 확인하지 못한 채(검증 원장 #168 pending) 내보내므로 이름 옆에 「베타」 칩(`.ba-beta-chip`, `betaChip()` affix-picker-dom.js)을 단다: 발 토글 단추·가중 합계 줄 이름 · 두 툴팁 끝에 제보 안내 · 투어 제목 「(베타)」 · 업데이트 노트 소제목. 라이브에서 확인되면 칩·문구를 뗀다.
 - 버전 1.2.0(manifest·package·lock) · `WHATS_NEW_VERSION` 1.1.0 → 1.2.0 · 업데이트 노트 1.2.0(#165~#168 + 베타). 권한 변경 없음(매니페스트 diff 는 version 한 줄) — 재승인 안내 불필요.
