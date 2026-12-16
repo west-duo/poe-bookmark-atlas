@@ -7,6 +7,16 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## 데이터 — poe-game-data v2026.12.12.1 → v2026.12.17 (2026-12-17, 미배포)
+
+- lock: tag·commit `2ddd3b2`·snapshot · manifestSha256 `7a366034` → `fc5fa1a1`. POE2 1.0.0.4.3 · POE1 3.30.0.9.2.
+- 다시 만든 것(`POE_GAME_DATA_ROOT=<v2026.12.17 체크아웃>`): `pobBaseMap.json`(바뀐 키 35 — 1.0.0b 한국어 적용으로 젬 영문 키가 한국어 키로, 룬벼림 방어구 셋 이름 바뀜) ·
+  `pobBaseMap.poe1.json`(변화 0) · 두 게임 `statTiers`·`statAffixes`(거래소 능력치 목록은 12-17 새로 받음).
+  POE2 는 프로스페로의 동전(AssassinCoin) 쪽만 바뀜 — 동전 모드 17개의 필요 레벨이 GGPK 에서 75~79 → 1 로 바뀌어(v2026.12.15) 티어 `l` 6곳이 1, 접미 목록 117곳 재정렬.
+  POE1 은 statTiers 95곳(활·마법봉 공격 속도 등 레벨) · statAffixes 184곳(거래소 id 순서 포함).
+- `uniqueMods.*` 는 다시 만들지 않음 — poe2db 저장 HTML 이 필요한 개발 도구다.
+- 검증: npm test 1,198/1,198 · npm run build. 라이브 거래소에서 동전·POE1 무기 티어 표시는 미확인.
+
 ## 1.2.0 릴리즈 · 가중 합계 베타 표시 (2026-12-15)
 
 - 반영: #169 develop 머지 `bd9f48b` → main 을 같은 커밋으로 앞감기(사용자 승인) · 태그 `v1.2.0`(같은 커밋) · [GitHub 릴리즈](https://github.com/west-duo/poe-bookmark-atlas/releases/tag/v1.2.0)(본문 = 업데이트 노트). 실린 것 #165~#169.
