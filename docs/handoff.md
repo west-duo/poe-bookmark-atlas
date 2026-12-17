@@ -1,11 +1,19 @@
 ---
-timestamp: 2026-12-15 (Asia/Seoul)
+timestamp: 2026-12-17 (Asia/Seoul)
 project: poe-bookmark-atlas
 ---
 
 # poe-bookmark-atlas 핸드오프
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
+
+## 데이터 — poe-game-data v2026.12.17 → v2026.12.17.1 (2026-12-17, POE2 1.0.0c 개명 · 미배포)
+
+- lock: tag·commit `edca012`·snapshot · manifestSha256 `fc5fa1a1` → `f3825f6d`. POE2 1.0.0.5(1.0.0c) · POE1 3.30.0.9.2 그대로.
+- pobBaseMap.json: 3줄 — 진홍 구리·가죽·은의 영문이 Crimson Copper·Leather·Silver → Sanguar Resin·Thread·Oil(한국어 키는 그대로). poe1 맵 변화 0.
+- statTiers·statAffixes poe2: 프로스페로의 동전(AssassinCoin) 모드 풀 변화(321개, 새 능력치 4개)로 목록 순서가 밀림. poe1 변화 0.
+  거래소 능력치 목록은 12-17 14:3x 에 받은 것.
+- 확인: npm test 1,198/1,198 · npm run build.
 
 ## 데이터 — poe-game-data v2026.12.12.1 → v2026.12.17 (2026-12-17, 미배포)
 
