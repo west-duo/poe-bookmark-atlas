@@ -5,6 +5,8 @@
 // 영문 거래소(pathofexile)가 다시 권한 없이는 동작하지 않게 된다(2026-08-16).
 import { isAllowedTradeUrl } from '../lib/tradeSearch.js'
 import { EN_ORIGIN, enFetchPath, isSafeListingId } from '../lib/enListing.js'
+import { createRatesStore } from '../lib/ratesStore.js'
+import { createRatesStore } from '../lib/ratesStore.js'
 import { commandShortcuts, openCommandSettings } from '../lib/commandShortcutApi.js'
 
 const RATES_BASE = 'https://seominugi.com' // 환율 API 베이스 (2026-06-20 라이브 확인됨)
