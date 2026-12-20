@@ -31,7 +31,8 @@ const keyOf = (game, league) => `${game}|${String(league).replace(/ /g, '_')}`
 export function createRatesStore({ fetchJson, storage, now = () => Date.now() }) {
   const mem = new Map() // key → { data, expiresAt }
   const inflight = new Map() // key → Promise (같은 리그를 동시에 부르면 한 번만 받는다)
-  let loaded = null // storage 에서 한 번만 읽는다
+  let loaded = null // storage 에서 한 번만 읽는다(실패하면 다음 호출에서 다시 시도)
+  let unreadable = false // 읽기가 실패한 동안은 쓰지 않는다 — 읽지 못한 다른 리그 캐시를 덮어 지우지 않게
 
   async function load() {
     if (!storage) return
@@ -39,15 +40,16 @@ export function createRatesStore({ fetchJson, storage, now = () => Date.now() })
       loaded = (async () => {
         try {
           const o = (await storage.get(STORAGE_KEY))[STORAGE_KEY]
+          unreadable = false
           if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (v && v.data && !mem.has(k)) mem.set(k, v)
-        } catch (_) { /* storage 가 막혀도 메모리 캐시로 동작한다 */ }
+        } catch (_) { loaded = null; unreadable = true /* storage 가 막혀도 메모리 캐시로 동작한다 */ }
       })()
     }
     await loaded
   }
 
   async function persist() {
-    if (!storage) return
+    if (!storage || unreadable) return
     const t = now()
     const out = {}
     for (const [k, v] of mem) if (v.expiresAt > t) out[k] = v // 만료분은 쓰지 않는다 — 저장소가 불어나지 않게
@@ -58,7 +60,8 @@ export function createRatesStore({ fetchJson, storage, now = () => Date.now() })
     await load()
     const key = keyOf(game, league)
     const hit = mem.get(key)
-    if (hit && hit.expiresAt > now()) return hit.data
+    // 만료 시각이 MAX_TTL 보다 먼 미래면 시계가 어긋났을 때 저장된 값이다 — 믿지 않는다.
+    if (hit && hit.expiresAt > now() && hit.expiresAt - now() <= MAX_TTL_MS) return hit.data
     if (inflight.has(key)) return inflight.get(key)
     const p = (async () => {
       const data = await fetchJson(game, league) // throw 하면 아래로 안 간다 = 실패는 캐시 안 됨

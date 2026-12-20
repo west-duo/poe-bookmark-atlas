@@ -82,3 +82,39 @@ describe('createRatesStore', () => {
     expect((await s.get('poe2', 'A')).exchange_rates).toBeTruthy()
   })
 })
+
+describe('createRatesStore — 리뷰 보강', () => {
+  it('시계가 미래였을 때 저장된 만료 시각은 믿지 않는다', async () => {
+    const t = genMs + MIN
+    const storage = memStorage({ [STORAGE_KEY]: { 'poe2|A': { data: payload(), expiresAt: t + 5 * 24 * 60 * MIN } } })
+    const fetchJson = vi.fn(async () => payload())
+    await createRatesStore({ fetchJson, storage, now: () => t }).get('poe2', 'A')
+    expect(fetchJson).toHaveBeenCalledTimes(1)
+  })
+
+  it('storage 읽기가 실패한 동안은 쓰지 않고, 나중에 다시 읽는다', async () => {
+    const t = genMs + MIN
+    const stored = { 'poe2|B': { data: payload(), expiresAt: t + 30 * MIN } }
+    let fail = true
+    const sets = vi.fn()
+    const storage = { get: async () => { if (fail) throw new Error('x'); return { [STORAGE_KEY]: stored } }, set: sets }
+    const s = createRatesStore({ fetchJson: async () => payload(), storage, now: () => t })
+    await s.get('poe2', 'A')
+    expect(sets).not.toHaveBeenCalled() // B 를 덮어 지우지 않는다
+    fail = false
+    const fetchB = vi.fn()
+    const s2 = createRatesStore({ fetchJson: fetchB, storage, now: () => t })
+    await s2.get('poe2', 'B')
+    expect(fetchB).not.toHaveBeenCalled()
+  })
+})
+
+describe('서비스 워커 배선', () => {
+  it('createRatesStore 를 한 번 import·생성하고 fetchRates 가 캐시를 거친다', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('../src/background/service-worker.js', import.meta.url), 'utf8')
+    expect(src.match(/import \{ createRatesStore \}/g)).toHaveLength(1)
+    expect(src).toMatch(/const ratesStore = createRatesStore\(\{ fetchJson: fetchRatesRaw/)
+    expect(src).toMatch(/const fetchRates = \(game, league\) => ratesStore\.get\(game, league\)/)
+  })
+})

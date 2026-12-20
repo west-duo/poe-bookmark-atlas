@@ -6,12 +6,11 @@
 import { isAllowedTradeUrl } from '../lib/tradeSearch.js'
 import { EN_ORIGIN, enFetchPath, isSafeListingId } from '../lib/enListing.js'
 import { createRatesStore } from '../lib/ratesStore.js'
-import { createRatesStore } from '../lib/ratesStore.js'
 import { commandShortcuts, openCommandSettings } from '../lib/commandShortcutApi.js'
 
 const RATES_BASE = 'https://seominugi.com' // 환율 API 베이스 (2026-06-20 라이브 확인됨)
 
-async function fetchRates(game, league) {
+async function fetchRatesRaw(game, league) {
   // 백엔드 리그명은 공백 대신 언더스코어 (예: "Runes of Aldur" → "Runes_of_Aldur")
   const realmName = String(league).replace(/ /g, '_')
   const url = `${RATES_BASE}/api/${game}/currency-exchange?realmName=${encodeURIComponent(realmName)}`
@@ -19,6 +18,13 @@ async function fetchRates(game, league) {
   if (!res.ok) throw new Error('rates ' + res.status)
   return res.json()
 }
+
+// 검색마다 전체 환율(gzip ~127KB)을 받던 것을 막는다 — 다음 산출물이 나올 때까지 캐시(lib/ratesStore.js).
+// 저장소는 storage.session: 서비스 워커가 내려갔다 올라와도 브라우저 세션 동안 유지되고, 북마크가 쓰는
+// storage.local 의 용량을 나눠 쓰지 않는다(리그 하나가 최대 ~800KB). 없는 브라우저는 메모리 캐시만 쓴다.
+// 인스턴스는 모듈 최상위에서 한 번만 만든다 — 메시지마다 만들면 중복 요청 제거와 메모리 캐시가 매번 초기화된다.
+const ratesStore = createRatesStore({ fetchJson: fetchRatesRaw, storage: chrome.storage.session })
+const fetchRates = (game, league) => ratesStore.get(game, league)
 
 // 한↔영 거래소 전환 — 현재 검색 조건을 영문 거래소(pathofexile)에서 재생성하도록 핸드오프.
 // optional 권한 허용 시에만 동작. 실제 재생성은 타겟의 cross-site-receiver.js가 same-origin으로 수행.
