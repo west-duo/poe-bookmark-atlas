@@ -25,6 +25,14 @@ POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확
 - `uniqueMods.*` 는 다시 만들지 않음 — poe2db 저장 HTML 이 필요한 개발 도구다.
 - 검증: npm test 1,198/1,198 · npm run build. 라이브 거래소에서 동전·POE1 무기 티어 표시는 미확인.
 
+## 1.2.1 릴리즈 준비 · 환율 캐시 + 게임 데이터 12.17 (2026-12-21)
+
+- 실린 것: #174(환율 응답을 게임·리그별로 다음 산출물까지 `storage.session` 캐시 — Cloudflare 실측 `/api/poe2/currency-exchange` 하루 1.78만 건·2.26GB 가 계기, `src/lib/ratesStore.js`) · #172·#173(poe-game-data v2026.12.17·12.17.1 lock·표 갱신). 기능·UI 변경 없음, 권한 변경 없음(매니페스트 diff 는 version 한 줄) — 재승인 안내 불필요. `WHATS_NEW_VERSION` 은 그대로 1.2.0(새로 소개할 기능 없음).
+- 버전 1.2.1(manifest·package·lock) · 업데이트 노트 1.2.1(`updateNotes.js`) · 스토어 제출 파일 `deploy/poe-bookmark-atlas-1.2.1.zip`(43개 파일, 878,521바이트, SHA-256 067ff34e596aeb3ac8bd642445af9f3f2b5aa6eb06c7f797d70ba6e834024ef1 — 이 PR 작업본 dist, `deploy/` 는 gitignore) · 노트 `deploy/RELEASE-1.2.1.md`.
+- 검증: `npm test` 81파일 1209건 · `npm run build`·MIT 고지 확인 통과. 압축 해제 로드·실제 거래소 실측은 하지 않았다.
+- **아직 안 한 것**: main 반영·태그 `v1.2.1`·GitHub 릴리즈(사용자 승인 필요 — main 앞감기) · 스토어 업로드. **1.2.0 은 2026-12-15 심사 제출 뒤 승인·게시 미확인** — 심사 중이면 1.2.1 업로드가 막힐 수 있으니 1.2.0 상태를 먼저 확인할 것.
+- 효과 확인(검증 원장 #174 pending): 게시 뒤 1주 Cloudflare `/api/poe1|poe2/currency-exchange` 요청 수·전송량을 게시 전 7일과 비교. 알려진 한계 — 갱신이 멈춘 리그(generated_at 이 1시간 넘게 묵음)는 5분 캐시, 환율 404 리그는 캐시되지 않는다.
+
 ## 1.2.0 릴리즈 · 가중 합계 베타 표시 (2026-12-15)
 
 - 반영: #169 develop 머지 `bd9f48b` → main 을 같은 커밋으로 앞감기(사용자 승인) · 태그 `v1.2.0`(같은 커밋) · [GitHub 릴리즈](https://github.com/west-duo/poe-bookmark-atlas/releases/tag/v1.2.0)(본문 = 업데이트 노트). 실린 것 #165~#169.
