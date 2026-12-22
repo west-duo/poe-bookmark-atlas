@@ -17,6 +17,7 @@ import { uniqueMiscFilters } from '../lib/uniqueList.js'
 import { MULTI_TIP, MULTI_HINT_HTML } from './multiHint.js'
 import { baseImplicitIds } from '../lib/basePicks.js'
 import { createBasePane } from './base-pane.js'
+import { baseGroupsOf } from '../lib/affixList.js'
 import { DEFENCE_TYPES, WEAPON_FIELDS, gearKindOf, gearFilters, defenceStatsOf } from '../lib/gearPresets.js'
 import { parseWeight, parseWeightMin } from '../lib/weightSum.js'
 
@@ -182,13 +183,13 @@ const TABS = [
  * @param {{status:string, prefix:object[], suffix:object[], corrupted?:object[]}} args.list 지금 유형의 affixListFor 결과
  * @param {Array<{cls:string, label:string}>} [args.classes] 유형 칩 — 누르면 그 유형의 목록을 본다
  * @param {string|null} [args.currentClass]
- * @param {(cls:string, base:string|null)=>object} [args.listForClass] 유형·베이스 칩을 눌렀을 때 그 목록
+ * @param {(cls:string, bases:string[]|null)=>object} [args.listForClass] 유형·베이스 칩을 눌렀을 때 그 목록
  * @param {(cls:string)=>Array<{id:string,label:string}>} [args.basesForClass] 유형의 베이스 칩(없으면 빈 배열)
  * @param {(cls:string)=>object[]} [args.baseImplicits] 유형의 베이스별 고정 속성(baseImplicitsFor) — 있으면 「원하는 베이스만」 줄이 뜬다
  * @param {(picks:Array<{id:string, value:{min?:number,max?:number}|null, role:'and'|'or'|'or:prefix'|'or:suffix'|'or:skill'|'or:base'}>, meta:{classes:Array<string|null>, orMin:Record<string,number>})=>Promise<void>|void} args.onAdd
  *   meta.classes — 고른 속성이 온 유형(중복 없음, 넣는 순서). 유형 없이 본 목록이면 null 이 들어간다.
  *   meta.orMin — OR 역할별 「최소 몇 개」(그룹을 만들 때 개수 칸에 넣는다)
- * @param {{baseByClass?:Record<string,string>, emphasis?:boolean}} [args.prefs]
+ * @param {{baseByClass?:Record<string,string|string[]>, emphasis?:boolean}} [args.prefs]
  *   emphasis — 하단 안내·선택 요약을 강조하고 바뀔 때 짧게 움직인다(기본 켬, 패널 ⚙ 설정에서 끈다)
  * @param {'poe1'|'poe2'} [args.game] 종류 묶음 이름의 게임 표기(PoE1 에는 정신력·호신부가 없다)
  * @param {{u:object[]}|null} [args.uniques] 고유 아이템 속성 표(uniqueMods) — 있으면 머리에 「비고유 | 고유」 전환이 생긴다
@@ -200,14 +201,15 @@ const TABS = [
  */
 export function openAffixPopover({ anchor, title, subtitle, list, classes = [], currentClass = null, listForClass, basesForClass, baseImplicits = null, onAdd, prefs = {}, onPrefs, uniques = null, corruptionForUnique, startMode = 'normal', onAddUnique, observeUnique = null, game = 'poe2' }) {
   // 사용자 설정 — 창을 닫았다 열어도 남는다(부르는 쪽이 저장한다)
-  //   baseByClass  유형마다 마지막에 고른 베이스(주얼 → 루비 …)
+  //   baseByClass  유형마다 마지막에 고른 베이스들(주얼 → [루비, 에메랄드] …). 1.2.1 까지는 글자 하나로 저장했다
   const settings = { baseByClass: { ...(prefs.baseByClass ?? {}) }, emphasis: prefs.emphasis !== false }
   const savePrefs = () => { try { onPrefs?.({ baseByClass: { ...settings.baseByClass } }) } catch (_) { /* 저장 실패는 화면에 영향 없음 */ } }
   /** 유형의 기억한 베이스 — 지금 그 유형에 없는 베이스면 잊는다. */
-  const rememberedBase = (cls) => {
-    const id = cls ? settings.baseByClass[cls] : null
-    if (!id || !basesForClass) return null
-    return basesForClass(cls).some((b) => b.id === id) ? id : null
+  const rememberedBases = (cls) => {
+    const saved = [(cls && settings.baseByClass[cls]) || []].flat()
+    if (!saved.length || !basesForClass) return null
+    const ids = basesForClass(cls).map((b) => b.id).filter((id) => saved.includes(id))
+    return ids.length ? ids : null
   }
   closeAffixPopover()
   const doc = anchor.ownerDocument
@@ -292,8 +294,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     if (!listForClass) return
     doll.setOpen(false)
     if (cls === current.cls) return
-    const base = rememberedBase(cls)
-    current = { cls, base, list: listForClass(cls, base) }
+    const bases = rememberedBases(cls)
+    current = { cls, bases, list: listForClass(cls, bases) }
     gear = { ...NO_GEAR } // 장비 조건은 부위마다 뜻이 달라 유형을 바꾸면 비운다
     render()
     refresh()
@@ -516,11 +518,11 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     paint()
     return row
   }
-  let current = { cls: currentClass, base: null, list }
+  let current = { cls: currentClass, bases: null, list }
   {
     // 이미 유형이 정해진 채 열었으면 그 유형에서 마지막에 고른 베이스로 시작한다
-    const base = rememberedBase(currentClass)
-    if (base && listForClass) current = { cls: currentClass, base, list: listForClass(currentClass, base) }
+    const bases = rememberedBases(currentClass)
+    if (bases && listForClass) current = { cls: currentClass, bases, list: listForClass(currentClass, bases) }
   }
 
   const renderBases = () => {
@@ -528,23 +530,35 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     const bases = basesForClass && current.cls ? basesForClass(current.cls) : []
     baseRow.hidden = !bases.length
     if (!bases.length) return
-    const choices = [{ id: null, label: '모든 베이스' }, ...bases]
-    for (const c of choices) {
-      const b = el(doc, 'button', 'ba-affix-base', c.label)
+    // 여러 개 고를 수 있다(사용자 요청 2026-12-23). 낱개 칩은 누를 때마다 더하고 빼며, 묶음 칩은 그 묶음으로 맞춘다.
+    // 고른 칩은 묶음으로 골랐어도 켜 둔다 — 다음에 누르면 더해질지 빠질지 보여야 한다(독립 검토). 다 빼면 「모든 베이스」다.
+    const same = (a, b) => (a === null || b === null ? a === b : a.length === b.length && a.every((id) => b.includes(id)))
+    const wholes = [{ label: '모든 베이스', ids: null }, ...baseGroupsOf(bases)]
+    const choose = (ids, index) => {
+      const next = ids?.length ? bases.filter((b) => ids.includes(b.id)).map((b) => b.id) : null
+      if (same(next, current.bases) || !listForClass) return
+      current = { cls: current.cls, bases: next, list: listForClass(current.cls, next) }
+      if (next) settings.baseByClass[current.cls] = next
+      else delete settings.baseByClass[current.cls]
+      savePrefs()
+      render()
+      baseRow.querySelectorAll('.ba-affix-base')[index]?.focus({ preventScroll: true }) // 칩을 새로 그려 초점이 사라진다
+    }
+    const chip = (label, on, index, idsOnClick, cls = '') => {
+      const b = el(doc, 'button', 'ba-affix-base' + cls, label)
       b.type = 'button'
-      const on = c.id === current.base
       b.classList.toggle('is-on', on)
       b.setAttribute('aria-pressed', String(on))
-      b.addEventListener('click', () => {
-        if (c.id === current.base || !listForClass) return
-        current = { cls: current.cls, base: c.id, list: listForClass(current.cls, c.id) }
-        if (c.id) settings.baseByClass[current.cls] = c.id
-        else delete settings.baseByClass[current.cls]
-        savePrefs()
-        render()
-      })
+      b.addEventListener('click', () => choose(idsOnClick(), index))
       baseRow.appendChild(b)
     }
+    wholes.forEach((w, i) => chip(w.label, same(w.ids, current.bases), i, () => w.ids, ' is-whole'))
+    bases.forEach((c, i) => {
+      const picked = current.bases ?? []
+      const on = picked.includes(c.id)
+      chip(c.label, on, wholes.length + i, () => (on ? picked.filter((id) => id !== c.id) : [...picked, c.id]))
+    })
+    baseRow.appendChild(el(doc, 'span', 'ba-affix-base-hint', '여러 개 고를 수 있어요'))
   }
 
   // ── OR 최소 개수 ──

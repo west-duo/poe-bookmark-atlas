@@ -188,14 +188,17 @@ describe('affixListFor — 베이스별 목록 (주얼)', () => {
   it('베이스를 고르면 그 베이스 풀에 있는 능력치만 남는다 — 풀에 없는 버킷은 비운다', () => {
     const all = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map })
     expect(allAffixItems(all).map((x) => x.id)).toEqual(['stat.accuracy', 'stat.curse_speed', 'enchant.a'])
-    const ruby = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map, base: 'JewelStr' })
+    const ruby = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map, bases: ['JewelStr'] })
     expect(allAffixItems(ruby).map((x) => x.id)).toEqual(['stat.accuracy'])
-    const emerald = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map, base: 'JewelDex' })
+    const emerald = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map, bases: ['JewelDex'] })
     expect(allAffixItems(emerald).map((x) => x.id)).toEqual(['stat.curse_speed', 'enchant.a'])
+    // 여러 개를 고르면 그중 하나에라도 붙는 것이 다 남는다
+    const both = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map, bases: ['JewelStr', 'JewelDex'] })
+    expect(allAffixItems(both)).toHaveLength(3)
   })
 
   it('모르는 베이스 id 면 거르지 않는다', () => {
-    const r = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map, base: 'Nope' })
+    const r = affixListFor({ table, affixes: baseAffixes, itemClass: 'Jewel', statMap: map, bases: ['Nope'] })
     expect(allAffixItems(r)).toHaveLength(3)
   })
 })

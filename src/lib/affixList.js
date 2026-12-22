@@ -17,7 +17,7 @@ const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : null)
  * @param {Record<string,string>} args.statMap 거래소 stat id → 문구 (화면에 보이는 이름)
  * @param {number|null} [args.ilvlMax] 아이템 레벨 상한
  * @param {Iterable<string>} [args.existingIds] 넣을 그룹에 이미 있는 stat id
- * @param {string|null} [args.base] 베이스 id(basesFor) — 주면 그 베이스에 붙는 능력치만 남긴다
+ * @param {string[]|null} [args.bases] 베이스 id 들(basesFor) — 주면 그중 하나에라도 붙는 능력치만 남긴다
  * @returns {{status:'ok'|'no-class', prefix:AffixItem[], suffix:AffixItem[], corrupted:AffixItem[],
  *            essence:{prefix:AffixItem[],suffix:AffixItem[]}, desecrated:{prefix:AffixItem[],suffix:AffixItem[]}, alloy:{prefix:AffixItem[],suffix:AffixItem[]}}}
  *
@@ -32,14 +32,16 @@ const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : null)
  *   `single` — 티어가 하나뿐인 능력치(주얼 등). 값이 정해진 범위 하나라 고를 티어가 없다.
  *   `choices` — 칩과 같은 상위 티어 값(statTiers.tiersFor). 넣을 값은 `affixFilterValue` 가 정한다.
  */
-export function affixListFor({ table, affixes, itemClass, statMap, ilvlMax = null, existingIds = [], base = null }) {
+export function affixListFor({ table, affixes, itemClass, statMap, ilvlMax = null, existingIds = [], bases = null }) {
   const byStat = itemClass ? own(table, itemClass) : null
   const lists = itemClass ? own(affixes, itemClass) : null
   if (!byStat || !lists) return emptyList('no-class')
   const have = new Set(existingIds)
-  // 베이스를 고르면(주얼: 루비·에메랄드 …) 그 베이스에 붙는 능력치만 남긴다. 모르는 베이스면 거르지 않는다.
-  const baseEntry = base && Array.isArray(lists.b) ? lists.b.find((b) => b?.id === base) : null
-  const allowedIn = (key) => (baseEntry ? new Set(baseEntry.k?.[key] ?? []) : null)
+  // 베이스를 고르면(주얼: 루비·에메랄드 …) 고른 베이스 중 하나에라도 붙는 능력치만 남긴다. 아는 베이스가 없으면 거르지 않는다.
+  const baseEntries = bases?.length && Array.isArray(lists.b) ? lists.b.filter((b) => bases.includes(b?.id)) : []
+  const allowedIn = (key) => (baseEntries.length ? new Set(baseEntries.flatMap((b) => b.k?.[key] ?? [])) : null)
+  // 하이브리드는 두 조건이 **한 베이스에** 함께 붙어야 한다 — 합친 집합으로 보면 조건 하나씩 다른 베이스에 있는 것까지 남는다
+  const fitsOneBase = (ids) => !baseEntries.length || baseEntries.some((b) => ids.every((id) => b.k?.n?.includes(id)))
   const build = (ids, source) => {
     const out = []
     const allowed = allowedIn('n')
@@ -72,7 +74,7 @@ export function affixListFor({ table, affixes, itemClass, statMap, ilvlMax = nul
     }
   }
   // 하이브리드 — 따로 모으지 않고 같은 접두·접미 열에 넣는다(종류 묶음이 제자리에 둔다 — 사용자 결정 2026-09-23)
-  for (const it of hybridItems(lists.h, { statMap, ilvlMax, have, allowed: allowedIn('n') })) out[it.source].push(it)
+  for (const it of hybridItems(lists.h, { statMap, ilvlMax, have, fits: fitsOneBase })) out[it.source].push(it)
   const bySide = (items) => ({ prefix: items.filter((it) => it.source === 'prefix'), suffix: items.filter((it) => it.source === 'suffix') })
   const onlyAllowed = (items, key) => {
     const allowed = allowedIn(key)
@@ -106,14 +108,14 @@ export function affixListFor({ table, affixes, itemClass, statMap, ilvlMax = nul
  * 표식은 `h:<id1>+<id2>` — 같은 조건의 단일 속성 줄과 겹치지 않는다.
  * @returns {AffixItem[]} `hybrid: { ids }` · 선택지마다 `parts`(문장별 {min,max,range}|null)
  */
-function hybridItems(entries, { statMap, ilvlMax, have, allowed }) {
+function hybridItems(entries, { statMap, ilvlMax, have, fits }) {
   const out = []
   for (const h of Array.isArray(entries) ? entries : []) {
     const ids = Array.isArray(h?.ids) ? h.ids : []
     const rows = Array.isArray(h?.r) ? h.r.filter((row) => Array.isArray(row?.v) && row.v.length === ids.length) : []
     const texts = ids.map((id) => own(statMap, id))
     if (ids.length < 2 || !rows.length || texts.some((t) => typeof t !== 'string')) continue
-    if (allowed && !ids.every((id) => allowed.has(id))) continue // 베이스를 골랐으면 두 조건 모두 그 베이스에 붙어야
+    if (!fits(ids)) continue
     const reach = ilvlMax == null ? rows : rows.filter((row) => row.l <= ilvlMax)
     // 넣을 칸(최소·최대)은 문장마다 **모든 티어**를 보고 정한다 — 단일 속성(statTiers fillSideOf)과 같은 규칙.
     // 티어마다 따로 정하면 아이템 레벨 상한을 움직일 때 같은 칩이 다른 칸에 들어간다(독립 검토)
@@ -182,6 +184,21 @@ export function basesFor(affixes, itemClass) {
   return (Array.isArray(lists?.b) ? lists.b : [])
     .filter((b) => typeof b?.id === 'string' && typeof b?.n === 'string')
     .map((b) => ({ id: b.id, label: b.n }))
+}
+
+/**
+ * 베이스를 한 번에 고르는 묶음(사용자 요청 2026-12-23) — PoE2 주얼은 기본 주얼과 오래된 주얼에 붙는 속성이 다르다.
+ * 두 갈래가 다 있을 때만 준다(PoE1 주얼에는 오래된 주얼이 없다).
+ * @param {Array<{id:string,label:string}>} bases basesFor 결과
+ * @returns {Array<{label:string, ids:string[]}>}
+ */
+export function baseGroupsOf(bases) {
+  const old = bases.filter((b) => b.id.includes('/JewelRadius'))
+  if (!old.length || old.length === bases.length) return []
+  return [
+    { label: '모든 기본 주얼', ids: bases.filter((b) => !old.includes(b)).map((b) => b.id) },
+    { label: '모든 오래된 주얼', ids: old.map((b) => b.id) },
+  ]
 }
 
 /**

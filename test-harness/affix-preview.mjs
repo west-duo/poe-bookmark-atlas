@@ -5,7 +5,7 @@
 //   PoE1: affix.html?game=poe1&class=Gloves — 장비창(유형 칩)도 거래소 유형 이름으로 함께 그린다
 //   거래소 능력치 목록은 vite 프록시(/trade2-api → poe.kakaogames.com/api)로 받는다.
 import contentMainSource from '../src/content/content-main.js?raw'
-import { affixListFor } from '../src/lib/affixList.js'
+import { affixListFor, basesFor } from '../src/lib/affixList.js'
 import { uniqueCorruptionLines } from '../src/lib/uniqueList.js'
 import { buildStatMap } from '../src/lib/statMap.js'
 import { openAffixPopover } from '../src/content/affix-picker.js'
@@ -47,7 +47,8 @@ log.textContent = `${cls}: 접두 ${list.prefix.length} · 접미 ${list.suffix.
 const btn = document.getElementById('open')
 const open = () => openAffixPopover({
   anchor: btn, game, title: '그룹 1 · 능력치 필터', subtitle: '아이템 레벨 상한 없음', list, currentClass: cls,
-  classes, listForClass: (c) => affixListFor({ table, affixes, itemClass: c, statMap }),
+  classes, listForClass: (c, bases) => affixListFor({ table, affixes, itemClass: c, statMap, bases }),
+  basesForClass: (c) => basesFor(affixes, c),
   baseImplicits: (c) => baseImplicitsFor(game === 'poe1' ? poe1BaseImplicits : poe2BaseImplicits, c),
   onAdd: (picks, meta) => { log.textContent += '\n넣기: ' + JSON.stringify({ picks, meta }) },
   uniques, startMode,
