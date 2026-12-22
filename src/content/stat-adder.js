@@ -31,7 +31,13 @@
 //   item — { name, type } 고유 모드의 아이템 검색칸. 앱 루트의 setCurrentItem(entry) = commit("setItem",{name,type,disc,term})
 //          + save(!0) — 검색칸에서 고를 때 거래소가 부르는 것과 같다(2026-09-23 라이브 확인: 검색칸에 「탐욕의 포옹 바알 흉갑」,
 //          주소만 바뀌고 검색 요청 0). 검색칸 선택지에 **이름·베이스가 똑같은 항목**이 있을 때만 넣는다(「(유산)」 판보다 일반 판).
-// 응답: { __baSource:'ba-bridge', kind:'stat-filters-added', reqId, added, valued, skipped, created, typed, misced, named, error? }
+//   baseIds — 지금 유형의 베이스 고정 속성 id 전부(role 'or:base' 와 함께, 2026-12-22). 「원하는 베이스만」은 늘 자기 개수 그룹을 쓴다:
+//          다른 후보와 섞이면 「베이스 또는 그 후보」가 되고, 나중에 베이스를 더 고를 때 그룹이 하나 더 생기면 둘 다 만족해야 해서
+//          결과가 비어 버린다. 그래서 이 id 들로만 된 「최소 1」 개수 그룹이 이미 있으면 거기에 더한다(baseJoined).
+//   baseShared — 그중 후보로도 넣을 수 있는 id(PoE1 타락 속성은 베이스와 같은 implicit id 를 쓴다). 이것만 든 그룹은 여기서 만든 것일 때만
+//          베이스 그룹으로 본다. baseClass — 고른 유형. 다른 유형에서 만든 베이스 그룹이 남아 있으면 baseStale 로 알린다(독립 검토 2026-12-23).
+//          북마크로 다시 연 검색은 누가 만든 그룹인지 모르므로, 고정 속성만 든 「최소 1」 그룹이 따로 있으면 그때도 알린다.
+// 응답: { __baSource:'ba-bridge', kind:'stat-filters-added', reqId, added, valued, skipped, created, typed, misced, named, baseJoined, baseStale, error? }
 //   token — 콘텐츠 스크립트가 그룹 요소에 달아 둔 data-ba-group-token. 두 world 가 공유하는 건 DOM 뿐이다.
 (() => {
   const ORIGIN = location.origin
@@ -41,7 +47,7 @@
   const MAX_ITEMS = 40
   // or:skill — 스킬 부여 후보(따로 개수 그룹). or:flag·or:manual — 수치 없는 속성·값 직접 입력 띠(affix-picker OWN_OR_SOURCES 와 같이 바꾼다)
   // weight — 가중 합계 그룹(값은 { weight }). 한 요청의 weight 는 모두 한 그룹으로 간다(2026-12-14)
-  const ROLES = new Set(['here', 'and', 'or', 'or:prefix', 'or:suffix', 'or:skill', 'or:flag', 'or:manual', 'weight'])
+  const ROLES = new Set(['here', 'and', 'or', 'or:prefix', 'or:suffix', 'or:skill', 'or:flag', 'or:manual', 'or:base', 'weight'])
   // or:alt<n> — 고유 모드에서 문구가 같은 조건 둘을 「둘 중 하나」로 넣는 줄마다의 개수 그룹(최소 1)
   const isRole = (r) => typeof r === 'string' && (ROLES.has(r) || /^or:alt\d{1,2}$/.test(r))
 
@@ -249,6 +255,10 @@
     handle(d)
   })
 
+  // 이 페이지에서 만든 「원하는 베이스만」 그룹 — 조건 id 를 이은 글 → 유형. 거래소 그룹에는 표시를 남길 자리가 없다(주소로 옮겨질 때 사라진다)
+  const madeBases = new Map()
+  const signOf = (g) => g.filters.map((f) => f && f.id).join(',')
+
   async function handle(d) {
     const added = []
     const valued = []
@@ -259,9 +269,11 @@
     let named = false
     let geared = []
     let gearOff = false
+    let baseJoined = false
+    let baseStale = false
     const reply = (error) => {
       try {
-        window.postMessage({ __baSource: 'ba-bridge', kind: 'stat-filters-added', reqId: d.reqId, added, valued, skipped, created, typed, misced, named, geared, gearOff, ...(error ? { error } : {}) }, ORIGIN)
+        window.postMessage({ __baSource: 'ba-bridge', kind: 'stat-filters-added', reqId: d.reqId, added, valued, skipped, created, typed, misced, named, geared, gearOff, baseJoined, baseStale, ...(error ? { error } : {}) }, ORIGIN)
       } catch (_) {}
     }
     try {
@@ -284,6 +296,16 @@
       }
       // 개수 칸 — 사용자가 창에서 고른 값이다. 누른 개수 그룹을 쓸 때도 그 값으로 맞춘다(창에서 본 숫자와 결과가 같아야 한다).
       const setCount = (vm, role) => { if (typeof vm.updateFloat === 'function') vm.updateFloat('min', String(orMinFor(role))) }
+      const baseIds = new Set(Array.isArray(d.baseIds) ? d.baseIds : [])
+      const baseShared = new Set(Array.isArray(d.baseShared) ? d.baseShared : [])
+      // 지운 그룹의 기억은 버린다 — 같은 id 의 타락 후보 그룹을 나중에 베이스 그룹으로 잘못 본다
+      const alive = new Set(statsOf(home).filter((g) => g && Array.isArray(g.filters)).map(signOf))
+      for (const sign of madeBases.keys()) if (!alive.has(sign)) madeBases.delete(sign)
+      const isAnyOne = (g) => !!g && g.type === 'count' && !g.disabled && Array.isArray(g.filters) && g.filters.length > 0
+        && !!g.value && Number(g.value.min) === 1 && g.value.max == null
+      const isOtherBase = (g) => isAnyOne(g) && madeBases.has(signOf(g)) && madeBases.get(signOf(g)) !== d.baseClass
+      const isBaseGroup = (g) => isAnyOne(g) && !isOtherBase(g) && g.filters.every((f) => f && baseIds.has(f.id))
+        && (madeBases.has(signOf(g)) || g.filters.some((f) => !baseShared.has(f.id)))
       const targetFor = async (role) => {
         if (targets.has(role)) return targets.get(role)
         const homeType = statsOf(home)[home.group.id] && statsOf(home)[home.group.id].type
@@ -303,13 +325,24 @@
           if (vm && vm !== home) created.push('weight')
           const min = d.weight && typeof d.weight === 'object' ? d.weight.min : null
           if (vm && typeof vm.updateFloat === 'function' && typeof min === 'number' && Number.isFinite(min)) vm.updateFloat('min', String(min))
+        } else if (role === 'or:base') {
+          const isImplicitOnly = (g) => isAnyOne(g) && g.filters.every((f) => String(f && f.id).startsWith('implicit.'))
+          const idx = statsOf(home).findIndex(isBaseGroup)
+          vm = idx >= 0 ? groupVmAt(idx) : null
+          if (vm) baseJoined = true
+          else {
+            vm = await createGroup(home, 'count')
+            if (vm) { created.push('base'); setCount(vm, role) }
+          }
+          if (vm) baseStale = statsOf(home).some((g, i) => i !== vm.group.id && (isOtherBase(g) || isImplicitOnly(g)))
         } else if (role === 'or' || role.startsWith('or:')) {
           // OR 은 다른 개수 그룹에 섞으면 그 그룹의 N 이 달라진다 — 누른 그룹이 개수 그룹이 아니면 새로 만든다.
           // 나눠 넣을 때는 누른 개수 그룹을 먼저 온 쪽 하나만 쓰고, 다른 쪽은 새 그룹을 만든다(한 그룹에 섞이면 나눈 뜻이 없다).
           // 「둘 중 하나」 줄(or:alt)은 필수라 늘 자기 그룹을 만든다 — 누른 개수 그룹에 섞이면 필수가 「아무거나 하나」가 되고
           // 사용자가 정해 둔 최소도 1로 바뀐다(독립 검토 2026-09-24)
           const alt = role.startsWith('or:alt')
-          if (!alt && homeType === 'count' && !homeClaimedByOr) { vm = home; homeClaimedByOr = true; setCount(vm, role) }
+          // 누른 그룹이 「원하는 베이스만」 그룹이면 후보를 섞지 않는다 — 베이스 조건이 풀려 버린다
+          if (!alt && homeType === 'count' && !homeClaimedByOr && !isBaseGroup(statsOf(home)[home.group.id]) && !isOtherBase(statsOf(home)[home.group.id])) { vm = home; homeClaimedByOr = true; setCount(vm, role) }
           else {
             vm = await createGroup(home, 'count')
             if (vm) {
@@ -355,6 +388,9 @@
         vm.updateFilter(index, { ...filtersNow()[index].value, ...value })
         valued.push(id)
       }
+      const baseVm = targets.get('or:base')
+      const baseGroup = baseVm && statsOf(baseVm)[baseVm.group.id]
+      if (baseGroup && Array.isArray(baseGroup.filters) && baseGroup.filters.length) madeBases.set(signOf(baseGroup), d.baseClass)
       // 요청한 속성을 넣지 못했으면 기존 검색의 타락·함양 설정을 보존한다.
       if (!skipped.some((item) => item.reason !== 'have')) {
         try { misced = await applyMiscFilters(d.misc) } catch (_) { misced = [] }
