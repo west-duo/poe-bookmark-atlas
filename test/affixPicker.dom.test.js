@@ -372,7 +372,7 @@ describe('openAffixPopover', () => {
   it('베이스가 있는 유형이면 베이스 칩 줄이 뜨고, 고르면 그 베이스 목록으로 바꾸며 고른 것은 남는다', async () => {
     const onAdd = vi.fn(async () => {})
     const rubyList = { ...list, prefix: [list.prefix[1]], suffix: [] }
-    const listForClass = vi.fn((cls, base) => (base === 'JewelStr' ? rubyList : list))
+    const listForClass = vi.fn((cls, base) => (base?.includes('JewelStr') ? rubyList : list))
     const basesForClass = (cls) => (cls === 'Jewel' ? [{ id: 'JewelStr', label: '루비' }, { id: 'JewelDex', label: '에메랄드' }] : [])
     const { el } = open({ onAdd, classes: [{ cls: 'Jewel', label: '모든 주얼' }, { cls: 'Ring', label: '반지' }], currentClass: 'Jewel', listForClass, basesForClass })
     const row = el.querySelector('.ba-affix-bases')
@@ -381,7 +381,7 @@ describe('openAffixPopover', () => {
     expect(chips().map((b) => [b.textContent, b.classList.contains('is-on')])).toEqual([['모든 베이스', true], ['루비', false], ['에메랄드', false]])
     el.querySelectorAll('.ba-affix-check')[4].click() // 냉기 저항 — 루비 목록에는 없다
     chips()[1].click()
-    expect(listForClass).toHaveBeenLastCalledWith('Jewel', 'JewelStr')
+    expect(listForClass).toHaveBeenLastCalledWith('Jewel', ['JewelStr'])
     expect([...el.querySelectorAll('.ba-affix-name')].map((n) => n.textContent)).toEqual(['마나 최대치 #'])
     expect(chips()[1].classList.contains('is-on')).toBe(true)
     expect(el.querySelector('.ba-affix-add').textContent).toBe('1개 넣기') // 앞서 고른 것은 그대로
@@ -630,6 +630,26 @@ describe('openAffixPopover', () => {
     })
   })
 
+  it('주얼 베이스는 여러 개 고르고, 묶음 칩으로 기본·오래된 주얼을 한 번에 고른다', () => {
+    const J = (s) => `Metadata/Items/Jewels/${s}`
+    const jewels = [['JewelStr', '루비'], ['JewelDex', '에메랄드'], ['JewelInt', '사파이어'], ['JewelRadiusStr', '오래된 루비'], ['JewelRadiusDex', '오래된 에메랄드']]
+    const listForClass = vi.fn(() => list)
+    const { el } = open({ classes: [{ cls: 'Jewel', label: '모든 주얼' }], currentClass: 'Jewel', listForClass, basesForClass: () => jewels.map(([id, label]) => ({ id: J(id), label })) })
+    const press = (label) => [...el.querySelectorAll('.ba-affix-base')].find((b) => b.textContent === label).click()
+    const on = () => [...el.querySelectorAll('.ba-affix-base.is-on')].map((b) => b.textContent)
+    expect([...el.querySelectorAll('.ba-affix-base')].slice(0, 4).map((b) => b.textContent)).toEqual(['모든 베이스', '모든 기본 주얼', '모든 오래된 주얼', '루비'])
+    press('모든 오래된 주얼')
+    expect(listForClass).toHaveBeenLastCalledWith('Jewel', [J('JewelRadiusStr'), J('JewelRadiusDex')])
+    expect(on()).toEqual(['모든 오래된 주얼', '오래된 루비', '오래된 에메랄드'])
+    press('루비') // 묶음을 고른 뒤 다른 것을 누르면 더해진다 — 묶음이 사라지지 않는다
+    expect(on()).toEqual(['루비', '오래된 루비', '오래된 에메랄드'])
+    press('모든 기본 주얼') // 묶음 칩은 그 묶음으로 맞춘다
+    expect(on()).toEqual(['모든 기본 주얼', '루비', '에메랄드', '사파이어'])
+    for (const n of ['루비', '에메랄드', '사파이어']) press(n)
+    expect(on()).toEqual(['모든 베이스'])
+    expect(listForClass).toHaveBeenLastCalledWith('Jewel', null)
+  })
+
   describe('베이스 기억', () => {
     const basesForClass = (cls) => (cls === 'Jewel' ? [{ id: 'JewelStr', label: '루비' }, { id: 'JewelDex', label: '에메랄드' }] : [])
     const classes = [{ cls: 'Jewel', label: '모든 주얼' }, { cls: 'Ring', label: '반지' }]
@@ -640,17 +660,17 @@ describe('openAffixPopover', () => {
       const first = open({ classes, currentClass: null, listForClass, basesForClass, onPrefs })
       first.el.querySelector('.ba-affix-slot[data-cls="Jewel"]').click()
       ;[...first.el.querySelectorAll('.ba-affix-base')].find((b) => b.textContent === '에메랄드').click()
-      expect(onPrefs).toHaveBeenLastCalledWith({ baseByClass: { Jewel: 'JewelDex' } })
+      expect(onPrefs).toHaveBeenLastCalledWith({ baseByClass: { Jewel: ['JewelDex'] } })
 
       const prefs = onPrefs.mock.calls.at(-1)[0]
       const second = open({ classes, currentClass: null, listForClass, basesForClass, prefs })
       second.el.querySelector('.ba-affix-slot[data-cls="Jewel"]').click()
-      expect(listForClass).toHaveBeenLastCalledWith('Jewel', 'JewelDex')
+      expect(listForClass).toHaveBeenLastCalledWith('Jewel', ['JewelDex'])
       expect(second.el.querySelector('.ba-affix-base.is-on').textContent).toBe('에메랄드')
 
       // 이미 주얼로 연 경우에도 그 베이스로 시작한다
       const third = open({ classes, currentClass: 'Jewel', listForClass, basesForClass, prefs })
-      expect(listForClass).toHaveBeenLastCalledWith('Jewel', 'JewelDex')
+      expect(listForClass).toHaveBeenLastCalledWith('Jewel', ['JewelDex'])
       expect(third.el.querySelector('.ba-affix-base.is-on').textContent).toBe('에메랄드')
     })
 
@@ -930,7 +950,7 @@ describe('openAffixPopover', () => {
       list: ruby, currentClass: 'Jewel',
       classes: [{ cls: 'Jewel', label: '주얼' }, { cls: 'Ring', label: '반지' }],
       basesForClass: (cls) => cls === 'Jewel' ? [{ id: 'Ruby', label: '루비' }, { id: 'Emerald', label: '에메랄드' }] : [],
-      listForClass: (cls, base) => cls === 'Ring' ? ring : base === 'Emerald' ? emerald : ruby,
+      listForClass: (cls, base) => cls === 'Ring' ? ring : base?.includes('Emerald') ? emerald : ruby,
     }
     const first = open(opts)
     const input = first.el.querySelector('.ba-affix-search-input')

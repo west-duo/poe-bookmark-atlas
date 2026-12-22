@@ -658,6 +658,8 @@ function pobEnsureStyle() {
     font: 500 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; transition: background .15s ease, border-color .15s ease, color .15s ease; }
   .ba-affix-base:hover { border-color: rgba(92,195,242,0.6) !important; color: #fff !important; }
   .ba-affix-base.is-on { background: rgba(92,195,242,0.22) !important; border-color: rgba(92,195,242,0.75) !important; color: #fff !important; }
+  .ba-affix-base.is-whole { border-style: dashed !important; }
+  .ba-affix-base-hint { margin-left: 4px; font: 500 11.5px/1.4 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #a59fbd; }
   .ba-affix-base:focus-visible { outline: 2px solid #5cc3f2; outline-offset: 1px; }
   /* 원하는 베이스만 — 접으면 한 줄, 펴면 베이스마다 고정 속성을 적은 칸(사용자 요청 2026-12-22). 색은 베이스 칩 줄과 같은 하늘 계열 */
   .ba-bp { flex: 0 0 auto; margin: -2px 18px 10px; padding: 7px 8px; border-radius: 10px; background: rgba(92,195,242,0.06); box-shadow: inset 0 0 0 1px rgba(92,195,242,0.18); }
@@ -1636,7 +1638,7 @@ async function openAffixesFor(group, btn) {
   const existingIds = groupRowTitles(group)
     .map((title) => index.get(normalizeTradeText(rowStatText(title))))
     .filter(Boolean)
-  const listForClass = (cls, base = null) => affixListFor({ table: tierTable, affixes: affixTable, itemClass: cls, statMap, ilvlMax, existingIds, base })
+  const listForClass = (cls, bases = null) => affixListFor({ table: tierTable, affixes: affixTable, itemClass: cls, statMap, ilvlMax, existingIds, bases })
   const label = groupLabel(document, group)
   const prefs = { ...(await loadAffixPrefs()), emphasis: await loadAffixEmphasis() }
   openAffixPopover({
@@ -1710,10 +1712,11 @@ function typeFiltersFor(classes, pageClass) {
 }
 
 // 속성 목록 설정 — 유형마다 마지막에 고른 베이스(주얼 → 루비). 창을 닫았다 열어도, 페이지를 옮겨도 남긴다.
-const AFFIX_PREFS_KEY = 'affixPickerPrefs'
+// 게임마다 따로 — 두 게임의 주얼 베이스 id 가 같아(JewelStr = 루비 · 진홍색 주얼) 함께 쓰면 고르지 않은 베이스로 열린다
+const affixPrefsKey = () => (game === 'poe1' ? 'affixPickerPrefs.poe1' : 'affixPickerPrefs')
 async function loadAffixPrefs() {
   try {
-    const saved = (await chrome.storage.local.get(AFFIX_PREFS_KEY))[AFFIX_PREFS_KEY]
+    const saved = (await chrome.storage.local.get(affixPrefsKey()))[affixPrefsKey()]
     return { baseByClass: (saved && typeof saved === 'object' && saved.baseByClass) || {} }
   } catch (_) { return {} } // 확장이 새로고침돼 연결이 끊겼어도 창은 기본값으로 연다
 }
@@ -1722,7 +1725,7 @@ async function loadAffixEmphasis() {
   try { return (await chrome.storage.local.get('uiAffixEmphasis')).uiAffixEmphasis !== false } catch (_) { return true }
 }
 function saveAffixPrefs(prefs) {
-  try { chrome.storage.local.set({ [AFFIX_PREFS_KEY]: { baseByClass: prefs?.baseByClass ?? {} } }).catch(() => {}) } catch (_) { /* 저장 실패는 다음에 기본값으로 연다 */ }
+  try { chrome.storage.local.set({ [affixPrefsKey()]: { baseByClass: prefs?.baseByClass ?? {} } }).catch(() => {}) } catch (_) { /* 저장 실패는 다음에 기본값으로 연다 */ }
 }
 
 /** 거래소에 넣은 결과를 사용자 말로. 응답은 페이지 쪽에서 오므로 개수만 쓰고 내용은 싣지 않는다. */
