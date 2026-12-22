@@ -10,6 +10,9 @@ import { uniqueCorruptionLines } from '../src/lib/uniqueList.js'
 import { buildStatMap } from '../src/lib/statMap.js'
 import { openAffixPopover } from '../src/content/affix-picker.js'
 import { affixClassChoices } from '../src/lib/itemClass.js'
+import { baseImplicitsFor } from '../src/lib/basePicks.js'
+import poe2BaseImplicits from '../src/lib/baseImplicits.poe2.json'
+import poe1BaseImplicits from '../src/lib/baseImplicits.poe1.json'
 import poe2Affixes from '../src/lib/statAffixes.poe2.json'
 import poe2Table from '../src/lib/statTiers.poe2.json'
 import poe1Affixes from '../src/lib/statAffixes.poe1.json'
@@ -45,6 +48,7 @@ const btn = document.getElementById('open')
 const open = () => openAffixPopover({
   anchor: btn, game, title: '그룹 1 · 능력치 필터', subtitle: '아이템 레벨 상한 없음', list, currentClass: cls,
   classes, listForClass: (c) => affixListFor({ table, affixes, itemClass: c, statMap }),
+  baseImplicits: (c) => baseImplicitsFor(game === 'poe1' ? poe1BaseImplicits : poe2BaseImplicits, c),
   onAdd: (picks, meta) => { log.textContent += '\n넣기: ' + JSON.stringify({ picks, meta }) },
   uniques, startMode,
   corruptionForUnique: (entry) => uniqueCorruptionLines(entry, { affixes, statMap }),

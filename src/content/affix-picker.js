@@ -15,6 +15,8 @@ import { createAffixBand, el, numField, numText, betaChip } from './affix-picker
 import { mutationWords } from '../lib/mutationWords.js'
 import { uniqueMiscFilters } from '../lib/uniqueList.js'
 import { MULTI_TIP, MULTI_HINT_HTML } from './multiHint.js'
+import { baseImplicitIds } from '../lib/basePicks.js'
+import { createBasePane } from './base-pane.js'
 import { DEFENCE_TYPES, WEAPON_FIELDS, gearKindOf, gearFilters, defenceStatsOf } from '../lib/gearPresets.js'
 import { parseWeight, parseWeightMin } from '../lib/weightSum.js'
 
@@ -182,7 +184,8 @@ const TABS = [
  * @param {string|null} [args.currentClass]
  * @param {(cls:string, base:string|null)=>object} [args.listForClass] 유형·베이스 칩을 눌렀을 때 그 목록
  * @param {(cls:string)=>Array<{id:string,label:string}>} [args.basesForClass] 유형의 베이스 칩(없으면 빈 배열)
- * @param {(picks:Array<{id:string, value:{min?:number,max?:number}|null, role:'and'|'or'|'or:prefix'|'or:suffix'|'or:skill'}>, meta:{classes:Array<string|null>, orMin:Record<string,number>})=>Promise<void>|void} args.onAdd
+ * @param {(cls:string)=>object[]} [args.baseImplicits] 유형의 베이스별 고정 속성(baseImplicitsFor) — 있으면 「원하는 베이스만」 줄이 뜬다
+ * @param {(picks:Array<{id:string, value:{min?:number,max?:number}|null, role:'and'|'or'|'or:prefix'|'or:suffix'|'or:skill'|'or:base'}>, meta:{classes:Array<string|null>, orMin:Record<string,number>})=>Promise<void>|void} args.onAdd
  *   meta.classes — 고른 속성이 온 유형(중복 없음, 넣는 순서). 유형 없이 본 목록이면 null 이 들어간다.
  *   meta.orMin — OR 역할별 「최소 몇 개」(그룹을 만들 때 개수 칸에 넣는다)
  * @param {{baseByClass?:Record<string,string>, emphasis?:boolean}} [args.prefs]
@@ -195,7 +198,7 @@ const TABS = [
  * @param {(entry:object, opts?:{fresh?:boolean})=>Promise<{status:'ok'|'empty'|'rate'|'error', data?:object, at?:number, wait?:number}>} [args.observeUnique]
  *   「매물에서 속성 더 찾기」 — 없으면 단추를 그리지 않는다
  */
-export function openAffixPopover({ anchor, title, subtitle, list, classes = [], currentClass = null, listForClass, basesForClass, onAdd, prefs = {}, onPrefs, uniques = null, corruptionForUnique, startMode = 'normal', onAddUnique, observeUnique = null, game = 'poe2' }) {
+export function openAffixPopover({ anchor, title, subtitle, list, classes = [], currentClass = null, listForClass, basesForClass, baseImplicits = null, onAdd, prefs = {}, onPrefs, uniques = null, corruptionForUnique, startMode = 'normal', onAddUnique, observeUnique = null, game = 'poe2' }) {
   // 사용자 설정 — 창을 닫았다 열어도 남는다(부르는 쪽이 저장한다)
   //   baseByClass  유형마다 마지막에 고른 베이스(주얼 → 루비 …)
   const settings = { baseByClass: { ...(prefs.baseByClass ?? {}) }, emphasis: prefs.emphasis !== false }
@@ -306,6 +309,21 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   baseRow.setAttribute('role', 'group')
   baseRow.setAttribute('aria-label', '베이스')
   pop.appendChild(baseRow)
+
+  // ── 원하는 베이스만 — 베이스마다 고정 속성을 보고 고른다(사용자 요청 2026-12-22). 고정 속성이 베이스를 가르는 유형에서만 뜬다 ──
+  // 고른 베이스는 그 유형의 것이라 유형을 바꾸면 비운다(장비 조건과 같다). 속성을 고르지 않아도 이것만 넣을 수 있다.
+  const NO_BASES = []
+  const basePane = createBasePane(doc, { onChange: () => refresh() })
+  pop.appendChild(basePane.el)
+  const baseListOf = () => (baseImplicits && current.cls ? baseImplicits(current.cls) : NO_BASES)
+  // 후보로도 고를 수 있는 고정 속성(PoE1 타락) — 그것만 든 개수 그룹은 베이스 그룹인지 타락 후보 그룹인지 id 로 가를 수 없다
+  const candidateIds = (node, out = new Set()) => {
+    if (Array.isArray(node)) node.forEach((x) => candidateIds(x, out))
+    else if (typeof node === 'string') out.add(node)
+    else if (node && typeof node === 'object') Object.values(node).forEach((x) => candidateIds(x, out))
+    return out
+  }
+  const basesPicked = () => (mode === 'unique' ? null : basePane.picked())
 
   // ── 장비 조건 줄 — 방어구는 방어 유형(장비 필터 방어 수치), 공격 무기는 피해·DPS 최소값(사용자 요청 2026-12-14). 규칙은 lib/gearPresets.js ──
   // 속성을 고르지 않아도 이 조건만 「넣기」로 넣을 수 있다. 거래소의 장비 필터(PoE2)에 들어간다.
@@ -620,9 +638,11 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     if (mode === 'unique') { refreshUnique(); return }
     const picks = [...selected.values()]
     const gp = gearPicked()
+    const bp = basesPicked()
     const weightable = weightOn ? [...selected.keys()].filter((k) => parseWeight(weights.get(k) ?? '') != null).length : picks.length
-    const n = weightable + (usesOn() ? 1 : 0) + (gp ? 1 : 0)
+    const n = weightable + (usesOn() ? 1 : 0) + (gp ? 1 : 0) + (bp?.count ?? 0)
     const parts = [] // { kind, text } — 칩 하나씩
+    if (bp) parts.push({ kind: 'base', text: `베이스 ${bp.count}`, tip: `${bp.names.join(', ')}\n이 베이스들만 찾아요${bp.together ? ` · 고정 속성이 같은 ${bp.together}종도 같이 나와요` : ''}` })
     if (gp) for (const t of gp.labels) parts.push({ kind: 'value', text: t, tip: `${t} — 거래소 「${gp.req ? '요구사항' : '장비 필터'}」에 넣어요` })
     if (usesOn()) parts.push({ kind: 'value', text: `남은 횟수 ${tabletUses}+`, tip: `남은 사용 횟수가 ${tabletUses}회 이상인 서판을 찾아요` })
     paintWeight()
@@ -865,6 +885,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       // 고유 — 탭·베이스 칩은 쓰지 않는다. 검색어가 있으면 모든 유형에서 이름·속성으로 찾는다.
       hidePageTip()
       baseRow.hidden = true
+      basePane.el.hidden = true
       gearRow.hidden = true
       weightRow.hidden = true
       weightBtn.hidden = true // 고유 모드는 줄마다 필수·후보로 넣는다 — 가중 합계는 비고유만
@@ -882,6 +903,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     search.placeholder = '속성 검색 · 여러 개는 쉼표(,)로'
     search.setAttribute('aria-label', '속성 검색')
     renderBases()
+    basePane.setList(baseListOf())
     renderGear()
     weightBtn.hidden = false
     hidePageTip() // 다시 그리면 툴팁을 띄운 행이 사라진다
@@ -1136,6 +1158,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
     weightViews.clear()
     gear = { ...NO_GEAR }
     renderGear()
+    basePane.clear()
     rows.forEach(paintRow)
     refresh()
   })
@@ -1150,7 +1173,8 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       return
     }
     const gp = gearPicked()
-    if (!selected.size && !usesOn() && !gp) return
+    const bp = basesPicked()
+    if (!selected.size && !usesOn() && !gp && !bp) return
     // 고른 순서가 아니라 목록 순서(접두 → 접미 → 타락)로 넣는다 — 체크한 순서는 사용자도 기억하지 못한다.
     // 다른 유형에서 고른 것이 섞이면 유형을 처음 고른 차례대로, 그 안에서는 목록 순서다.
     const chosen = [...selected.values()].sort((a, b) => a.batch - b.batch || a.pos - b.pos)
@@ -1162,15 +1186,22 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
       : uniquePicks(chosen.flatMap((p) => affixPicksOf(p.item, p.index, orGroupOf(p))))
     // 서판 남은 사용 횟수 — 서판 종류와 상관없이 걸리는 유사 조건 하나(필수)
     if (usesOn()) picks.push({ id: TABLET_USES_ID, value: { min: tabletUses }, role: 'and' })
+    // 원하는 베이스 — 맨 앞에 넣는다. 한 번에 넣는 개수를 넘으면 뒤가 잘리는데, 베이스가 잘리면 고른 베이스가 조용히 빠진다
+    if (bp) picks.unshift(...bp.ids.map((id) => ({ id, value: null, role: 'or:base' })))
     const orMin = {}
     for (const [g, e] of orGroups()) orMin[g] = orMinOf(g, e.max)
     // 고른 속성이 온 유형들 — 하나뿐이면 부르는 쪽이 거래소 아이템 유형을 그 유형으로 맞출 수 있다
     // 장비 조건은 지금 보고 있는 유형의 것이다 — 그 유형도 거래소 아이템 유형을 맞출 근거에 넣는다
-    const classesPicked = [...new Set([...chosen.map((p) => p.cls), ...(usesOn() ? [TABLET_CLASS] : []), ...(gp ? [current.cls] : [])])]
+    // 베이스를 골랐으면 그 유형 하나다 — 다른 유형의 속성이 섞였다고 유형을 비워 두면 같은 고정 속성을 가진 다른 부위까지 나온다
+    const classesPicked = bp ? [current.cls] : [...new Set([...chosen.map((p) => p.cls), ...(usesOn() ? [TABLET_CLASS] : []), ...(gp ? [current.cls] : [])])]
     addBtn.disabled = true
     addBtn.textContent = '넣는 중…'
     const wmin = weightOn ? parseWeightMin(weightMin) : null
-    try { await onAdd(picks, { classes: classesPicked, orMin, ...(gp ? { gear: gp } : {}), ...(weightOn ? { weightMin: wmin } : {}) }) } finally { close() }
+    // 베이스를 고르지 않아도 보낸다 — 누른 그룹이 베이스 그룹인지 알아야 다른 후보를 거기에 섞지 않는다
+    const baseIds = baseImplicitIds(baseListOf())
+    const candidates = baseIds.length ? candidateIds(current.list) : null
+    const baseInfo = candidates ? { baseIds, baseShared: baseIds.filter((id) => candidates.has(id)), baseClass: current.cls } : {}
+    try { await onAdd(picks, { classes: classesPicked, orMin, ...baseInfo, ...(bp ? { bases: bp.names } : {}), ...(gp ? { gear: gp } : {}), ...(weightOn ? { weightMin: wmin } : {}) }) } finally { close() }
   })
   closeBtn.addEventListener('click', () => close())
   scrim.addEventListener('mousedown', () => close())

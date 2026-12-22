@@ -29,6 +29,7 @@ import { affixClassChoices, classFromQuery, categoryForClass } from '../lib/item
 import { normalizeTradeText } from '../lib/statTextNorm.js'
 import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowTitles, AFFIX_CHIP_ICON } from './affix-picker.js'
 import { affixListFor, basesFor } from '../lib/affixList.js'
+import { baseImplicitsFor } from '../lib/basePicks.js'
 import { uniqueCorruptionLines, uniqueMiscFilters } from '../lib/uniqueList.js'
 import { rarityOfItem, rarityOfQuery } from '../lib/searchRarity.js'
 import { mutationWords } from '../lib/mutationWords.js'
@@ -658,6 +659,30 @@ function pobEnsureStyle() {
   .ba-affix-base:hover { border-color: rgba(92,195,242,0.6) !important; color: #fff !important; }
   .ba-affix-base.is-on { background: rgba(92,195,242,0.22) !important; border-color: rgba(92,195,242,0.75) !important; color: #fff !important; }
   .ba-affix-base:focus-visible { outline: 2px solid #5cc3f2; outline-offset: 1px; }
+  /* 원하는 베이스만 — 접으면 한 줄, 펴면 베이스마다 고정 속성을 적은 칸(사용자 요청 2026-12-22). 색은 베이스 칩 줄과 같은 하늘 계열 */
+  .ba-bp { flex: 0 0 auto; margin: -2px 18px 10px; padding: 7px 8px; border-radius: 10px; background: rgba(92,195,242,0.06); box-shadow: inset 0 0 0 1px rgba(92,195,242,0.18); }
+  .ba-bp[hidden], .ba-bp-panel[hidden], .ba-bp-tag[hidden] { display: none; }
+  .ba-bp-head { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+  .ba-bp-label { flex: none; font: 700 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #9adcf8; }
+  .ba-bp-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.4 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #a59fbd; }
+  .ba-bp-status.is-picked { color: #d3f0ff; font-weight: 600; }
+  .ba-bp-toggle { flex: none; height: 26px; padding: 0 11px !important; margin: 0 !important; border-radius: 8px !important; cursor: pointer;
+    border: 1px solid rgba(92,195,242,0.35) !important; background: rgba(92,195,242,0.1) !important; color: #d3f0ff !important;
+    font: 600 12px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; transition: background .15s ease, border-color .15s ease; }
+  .ba-bp-toggle:focus-visible, .ba-bp-cell:focus-visible { outline: 2px solid #5cc3f2; outline-offset: 1px; }
+  .ba-bp-panel { margin-top: 7px; }
+  .ba-bp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 5px; max-height: 34vh; overflow-y: auto; padding: 2px; scrollbar-width: thin; scrollbar-color: rgba(154,220,248,0.35) transparent; }
+  .ba-bp-cell { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; min-height: 44px; padding: 6px 9px !important; margin: 0 !important; border-radius: 8px !important; cursor: pointer; text-align: left;
+    border: 1px solid rgba(255,255,255,0.09) !important; background: rgba(14,11,24,0.45) !important; color: #ece8f7 !important;
+    font: 500 12px/1.35 system-ui, -apple-system, "Malgun Gothic", sans-serif !important; word-break: keep-all; overflow-wrap: anywhere; transition: background .15s ease, border-color .15s ease; }
+  .ba-bp-name { font-weight: 700; }
+  .ba-bp-stat { color: #a9b8ff; font-size: 11.5px; }
+  .ba-bp-tag { font: 700 11px/1.3 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #f3cf8b; }
+  @media (hover: hover) and (pointer: fine) { .ba-bp-toggle:hover { background: rgba(92,195,242,0.22) !important; } .ba-bp-cell:hover { border-color: rgba(92,195,242,0.6) !important; } }
+  .ba-bp-cell.is-together { border-color: rgba(243,207,139,0.5) !important; }
+  .ba-bp-cell.is-on { background: rgba(92,195,242,0.24) !important; border-color: rgba(92,195,242,0.8) !important; color: #fff !important; }
+  .ba-bp-cell.is-on .ba-bp-stat { color: #d3f0ff; }
+  .ba-bp-note { margin: 6px 2px 0; font: 500 11.5px/1.4 system-ui, -apple-system, "Malgun Gothic", sans-serif; color: #a59fbd; }
   /* 장비 조건 줄 — 베이스 칩 줄과 같은 판에 금빛으로(방어구 방어 유형 · 무기 피해·DPS 최소, 사용자 요청 2026-12-14) */
   .ba-affix-gear { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin: -2px 18px 10px; padding: 7px 8px; border-radius: 10px;
     background: rgba(243,207,139,0.06); box-shadow: inset 0 0 0 1px rgba(243,207,139,0.2); }
@@ -960,7 +985,7 @@ function pobEnsureStyle() {
   .ba-affix-sum-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; white-space: nowrap;
     font: 700 11.5px/1 system-ui, -apple-system, "Malgun Gothic", sans-serif; font-variant-numeric: tabular-nums; }
   .ba-affix-sum-chip[data-kind="and"] { color: #c7f5df; background: rgba(79,211,154,0.16); box-shadow: inset 0 0 0 1px rgba(79,211,154,0.5); }
-  .ba-affix-sum-chip[data-kind="or"] { color: #d3f0ff; background: rgba(92,195,242,0.16); box-shadow: inset 0 0 0 1px rgba(92,195,242,0.5); }
+  .ba-affix-sum-chip[data-kind="or"], .ba-affix-sum-chip[data-kind="base"] { color: #d3f0ff; background: rgba(92,195,242,0.16); box-shadow: inset 0 0 0 1px rgba(92,195,242,0.5); }
   .ba-affix-sum-chip[data-kind="or-corrupted"] { color: #ffd0d8; background: rgba(242,96,120,0.18); box-shadow: inset 0 0 0 1px rgba(242,96,120,0.5); }
   .ba-affix-sum-chip[data-kind="weight"] { color: #fbe0fe; background: rgba(232,121,249,0.18); box-shadow: inset 0 0 0 1px rgba(232,121,249,0.5); }
   .ba-affix-sum-chip[data-kind="value"] { color: #e9e4ff; background: rgba(167,139,250,0.18); box-shadow: inset 0 0 0 1px rgba(167,139,250,0.45); }
@@ -1493,6 +1518,19 @@ function ensureAffixTable() {
   return null
 }
 
+// 베이스별 고정 속성 표(baseImplicits) — 「원하는 베이스만」 줄. 못 받아도 나머지 목록은 그대로 뜬다.
+let baseImplicitTable = null
+let baseImplicitLoading = null
+function ensureBaseImplicits() {
+  if (baseImplicitTable) return baseImplicitTable
+  if (!baseImplicitLoading) {
+    baseImplicitLoading = (game === 'poe1' ? import('../lib/baseImplicits.poe1.json') : import('../lib/baseImplicits.poe2.json'))
+      .then((m) => { baseImplicitTable = m.default })
+      .catch((err) => { baseImplicitLoading = null; LOG('베이스 고정 속성 표 로드 실패', String(err)) })
+  }
+  return null
+}
+
 // 고유 아이템 속성 표(uniqueMods, 199KB) — 속성 목록 창을 처음 열 때만 받는다. 못 받아도 비고유 목록은 그대로 뜬다.
 let uniqueTable = null
 let uniqueTableLoading = null
@@ -1580,8 +1618,8 @@ function renderAffixButtons() {
 }
 
 async function openAffixesFor(group, btn) {
-  ensureTierTable(); ensureAffixTable(); ensureUniqueTable()
-  await Promise.all([tierTableLoading, affixTableLoading, uniqueTableLoading])
+  ensureTierTable(); ensureAffixTable(); ensureUniqueTable(); ensureBaseImplicits()
+  await Promise.all([tierTableLoading, affixTableLoading, uniqueTableLoading, baseImplicitLoading])
   if (!tierTable || !affixTable || !Object.keys(statMap).length) {
     panel.toast('속성 목록을 아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.')
     return
@@ -1611,6 +1649,7 @@ async function openAffixesFor(group, btn) {
     currentClass: itemClass,
     listForClass,
     basesForClass: (cls) => basesFor(affixTable, cls),
+    baseImplicits: (cls) => baseImplicitsFor(baseImplicitTable, cls),
     prefs,
     onPrefs: saveAffixPrefs,
     onAdd: async (picks, meta) => {
@@ -1621,9 +1660,9 @@ async function openAffixesFor(group, btn) {
       const gear = meta?.gear?.equip ? { equip: meta.gear.equip } : null
       // 가중 합계 — 「합계 최소」를 비우면 min 없이 그룹만 만든다
       const weight = meta && 'weightMin' in meta ? { min: meta.weightMin } : null
-      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item, gear, weight })
+      const res = await requestAddStatFilters(groupToken(group), picks, typeFilters, meta?.orMin, { item, gear, weight, base: meta?.baseIds ? { baseIds: meta.baseIds, baseShared: meta.baseShared, baseClass: meta.baseClass } : null })
       LOG('속성 목록 — 넣기', JSON.stringify({ added: res.added?.length ?? 0, valued: res.valued?.length ?? 0, skipped: res.skipped ?? [], typed: res.typed ?? [], error: res.error ?? null }))
-      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin, gear, weight, weightIds: picks.filter((p) => p.role === 'weight').map((p) => p.id) }, label))
+      panel.toast(addResultMessage({ ...res, roles: picks.map((p) => p.role), typeFilters, item, orMin: meta?.orMin, gear, weight, bases: meta?.bases, baseIds: picks.filter((p) => p.role === 'or:base').map((p) => p.id), weightIds: picks.filter((p) => p.role === 'weight').map((p) => p.id) }, label))
     },
     // 고유 — 지금 검색이 고유 검색(희귀도 고유이거나 이름 지정)이면 고유 모드로 연다
     uniques: uniqueTable,
@@ -1688,13 +1727,19 @@ function saveAffixPrefs(prefs) {
 
 /** 거래소에 넣은 결과를 사용자 말로. 응답은 페이지 쪽에서 오므로 개수만 쓰고 내용은 싣지 않는다. */
 function addResultMessage(res, label) {
-  const added = Array.isArray(res?.added) ? res.added.length : 0
+  const total = Array.isArray(res?.added) ? res.added.length : 0
+  // 「원하는 베이스만」 조건은 따로 알린다 — 사용자가 고른 것은 속성이 아니라 베이스다
+  const baseIds = new Set(Array.isArray(res?.baseIds) ? res.baseIds : [])
+  const baseAdded = total ? res.added.filter((id) => baseIds.has(id)).length : 0
+  const added = total - baseAdded
   const skipped = Array.isArray(res?.skipped) ? res.skipped : []
-  if (res?.error && !added) return '거래소 그룹을 찾지 못해 넣지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.'
+  if (res?.error && !total) return '거래소 그룹을 찾지 못해 넣지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.'
   const have = skipped.filter((s) => s?.reason === 'have').length
   const over = skipped.filter((s) => s?.reason === 'limit').length
   const refused = skipped.length - have - over
   const parts = []
+  if (baseAdded) parts.push(`원하는 베이스 ${(res.bases ?? []).join('·')} 조건을 ${res.baseJoined ? '앞서 만든 베이스 그룹에 더했어요' : '새 그룹에 넣었어요'} — 그중 하나면 나와요.`)
+  if (res?.baseStale) parts.push('다른 유형에서 고른 베이스 그룹이 남아 있어요 — 거래소에서 그 그룹을 지워야 결과가 나와요.')
   const valued = Array.isArray(res?.valued) ? res.valued.length : 0
   const created = Array.isArray(res?.created) ? res.created : []
   const spread = created.length || (Array.isArray(res?.roles) && res.roles.some((r) => r !== 'here'))
@@ -1762,14 +1807,14 @@ function addResultMessage(res, label) {
 }
 
 const pendingAdds = new Map()
-/** @param {{misc?:object|null, item?:{name:string,type:string}|null, gear?:{equip?:object}|null, weight?:{min:number|null}|null}} [extra] 고유 모드 — 기타 필터 · 아이템 검색칸 · 장비 조건 · 가중 합계 */
-function requestAddStatFilters(token, items, typeFilters = null, orMin = null, { misc = null, item = null, gear = null, weight = null } = {}) {
+/** @param {{misc?:object|null, item?:{name:string,type:string}|null, gear?:{equip?:object}|null, weight?:{min:number|null}|null, base?:{baseIds:string[], baseShared:string[], baseClass:string}|null}} [extra] 고유 모드 — 기타 필터 · 아이템 검색칸 · 장비 조건 · 가중 합계 · 원하는 베이스 */
+function requestAddStatFilters(token, items, typeFilters = null, orMin = null, { misc = null, item = null, gear = null, weight = null, base = null } = {}) {
   return new Promise((resolve) => {
     const reqId = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
     // 필수·후보 그룹을 새로 만들면 그룹마다 최대 1초를 기다린다(stat-adder createGroup) — 넉넉히 둔다
     const timer = setTimeout(() => { pendingAdds.delete(reqId); resolve({ error: 'timeout', added: [], skipped: [] }) }, 6000)
     pendingAdds.set(reqId, (r) => { clearTimeout(timer); resolve(r) })
-    window.postMessage({ __baSource: 'ba-content', kind: 'add-stat-filters', reqId, token, items, ...(typeFilters ? { typeFilters } : {}), ...(orMin ? { orMin } : {}), ...(misc ? { misc } : {}), ...(item ? { item } : {}), ...(gear ? { gear } : {}), ...(weight ? { weight } : {}) }, location.origin)
+    window.postMessage({ __baSource: 'ba-content', kind: 'add-stat-filters', reqId, token, items, ...(typeFilters ? { typeFilters } : {}), ...(orMin ? { orMin } : {}), ...(misc ? { misc } : {}), ...(item ? { item } : {}), ...(gear ? { gear } : {}), ...(weight ? { weight } : {}), ...(base ?? {}) }, location.origin)
   })
 }
 

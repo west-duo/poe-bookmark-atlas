@@ -440,3 +440,57 @@ describe('stat-adder — Vue 3 거래소', () => {
     expect(stats[0].filters).toEqual([{ id: 'explicit.stat_1' }])
   })
 })
+
+describe('stat-adder — 원하는 베이스만', () => {
+  const BASE = ['explicit.stat_1', 'explicit.stat_2', 'explicit.stat_3']
+  const add = async (reqId, token, items, extra = {}) => { const reply = nextReply(reqId); send({ ...req(reqId, token, items), baseIds: BASE, baseClass: 'Ring', ...extra }); return reply }
+  const base = (n) => ({ id: 'explicit.stat_' + n, value: null, role: 'or:base' })
+
+  it('새 개수 그룹(최소 1)을 만들고, 나중에 더 고르면 같은 그룹에 더한다 — 그룹이 둘이면 결과가 비어 버린다', async () => {
+    const { store } = fakePage([{ type: 'count', token: 'gbase001', existing: ['explicit.stat_4'] }])
+    const first = await add('b1', 'gbase001', [base(1)])
+    expect(first).toMatchObject({ added: ['explicit.stat_1'], created: ['base'], baseJoined: false })
+    const second = await add('b2', 'gbase001', [base(1), base(2)])
+    expect(second).toMatchObject({ added: ['explicit.stat_2'], created: [], baseJoined: true })
+    expect(store.state.persistent.stats).toEqual([
+      { type: 'count', filters: [{ id: 'explicit.stat_4' }] },
+      { type: 'count', filters: [{ id: 'explicit.stat_1' }, { id: 'explicit.stat_2' }], value: { min: 1 } },
+    ])
+  })
+
+  it('다른 조건이 섞였거나 최소가 1이 아니거나 꺼진 그룹에는 더하지 않는다', async () => {
+    for (const change of [(g) => g.filters.push({ id: 'explicit.stat_4' }), (g) => { g.value.min = 2 }, (g) => { g.disabled = true }]) {
+      document.body.innerHTML = ''
+      const { store } = fakePage([{ type: 'and', token: 'gbase002' }])
+      await add('c1', 'gbase002', [base(1)])
+      change(store.state.persistent.stats[1])
+      expect((await add('c2', 'gbase002', [base(2)])).created).toEqual(['base'])
+    }
+  })
+
+  it('타락 후보와 id 가 같은 조건만 든 그룹은 베이스 그룹이 아니다 — PoE1 타락은 베이스와 같은 implicit id 를 쓴다', async () => {
+    const shared = { baseShared: ['explicit.stat_3'] }
+    const { store } = fakePage([{ type: 'count', token: 'gbase004', existing: ['explicit.stat_3'] }])
+    store.state.persistent.stats[0].value = { min: 1 }
+    // 타락 후보 그룹에 후보를 더하면 그 그룹에 그대로 들어간다
+    expect((await add('e1', 'gbase004', [{ id: 'explicit.stat_4', value: null, role: 'or:prefix' }], shared)).created).toEqual([])
+    store.state.persistent.stats[0].filters.pop()
+    // 베이스는 타락 그룹에 섞지 않고 제 그룹을 만든다
+    expect(await add('e2', 'gbase004', [base(1)], shared)).toMatchObject({ created: ['base'], baseJoined: false })
+    expect(store.state.persistent.stats[0].filters).toEqual([{ id: 'explicit.stat_3' }])
+  })
+
+  it('다른 유형에서 만든 베이스 그룹에는 더하지 않고, 남아 있다고 알린다', async () => {
+    fakePage([{ type: 'and', token: 'gbase005' }])
+    expect((await add('f1', 'gbase005', [base(2)])).baseStale).toBe(false)
+    expect(await add('f2', 'gbase005', [base(1)], { baseClass: 'Amulet' })).toMatchObject({ created: ['base'], baseJoined: false, baseStale: true })
+  })
+
+  it('베이스 그룹에서 목록을 열어 후보를 넣어도 베이스 그룹에 섞지 않는다', async () => {
+    const { store } = fakePage([{ type: 'count', token: 'gbase003', existing: ['explicit.stat_1'] }])
+    store.state.persistent.stats[0].value = { min: 1 }
+    const res = await add('d1', 'gbase003', [{ id: 'explicit.stat_4', value: null, role: 'or:prefix' }])
+    expect(res.created).toEqual(['or'])
+    expect(store.state.persistent.stats[0].filters).toEqual([{ id: 'explicit.stat_1' }])
+  })
+})
