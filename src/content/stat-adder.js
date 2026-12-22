@@ -35,7 +35,8 @@
 //          다른 후보와 섞이면 「베이스 또는 그 후보」가 되고, 나중에 베이스를 더 고를 때 그룹이 하나 더 생기면 둘 다 만족해야 해서
 //          결과가 비어 버린다. 그래서 이 id 들로만 된 「최소 1」 개수 그룹이 이미 있으면 거기에 더한다(baseJoined).
 //   baseShared — 그중 후보로도 넣을 수 있는 id(PoE1 타락 속성은 베이스와 같은 implicit id 를 쓴다). 이것만 든 그룹은 여기서 만든 것일 때만
-//          베이스 그룹으로 본다. baseClass — 고른 유형. 다른 유형에서 만든 베이스 그룹이 남아 있으면 baseStale 로 알린다(독립 검토 2026-12-23)
+//          베이스 그룹으로 본다. baseClass — 고른 유형. 다른 유형에서 만든 베이스 그룹이 남아 있으면 baseStale 로 알린다(독립 검토 2026-12-23).
+//          북마크로 다시 연 검색은 누가 만든 그룹인지 모르므로, 고정 속성만 든 「최소 1」 그룹이 따로 있으면 그때도 알린다.
 // 응답: { __baSource:'ba-bridge', kind:'stat-filters-added', reqId, added, valued, skipped, created, typed, misced, named, baseJoined, baseStale, error? }
 //   token — 콘텐츠 스크립트가 그룹 요소에 달아 둔 data-ba-group-token. 두 world 가 공유하는 건 DOM 뿐이다.
 (() => {
@@ -297,6 +298,9 @@
       const setCount = (vm, role) => { if (typeof vm.updateFloat === 'function') vm.updateFloat('min', String(orMinFor(role))) }
       const baseIds = new Set(Array.isArray(d.baseIds) ? d.baseIds : [])
       const baseShared = new Set(Array.isArray(d.baseShared) ? d.baseShared : [])
+      // 지운 그룹의 기억은 버린다 — 같은 id 의 타락 후보 그룹을 나중에 베이스 그룹으로 잘못 본다
+      const alive = new Set(statsOf(home).filter((g) => g && Array.isArray(g.filters)).map(signOf))
+      for (const sign of madeBases.keys()) if (!alive.has(sign)) madeBases.delete(sign)
       const isAnyOne = (g) => !!g && g.type === 'count' && !g.disabled && Array.isArray(g.filters) && g.filters.length > 0
         && !!g.value && Number(g.value.min) === 1 && g.value.max == null
       const isOtherBase = (g) => isAnyOne(g) && madeBases.has(signOf(g)) && madeBases.get(signOf(g)) !== d.baseClass
@@ -322,7 +326,7 @@
           const min = d.weight && typeof d.weight === 'object' ? d.weight.min : null
           if (vm && typeof vm.updateFloat === 'function' && typeof min === 'number' && Number.isFinite(min)) vm.updateFloat('min', String(min))
         } else if (role === 'or:base') {
-          baseStale = statsOf(home).some(isOtherBase)
+          const isImplicitOnly = (g) => isAnyOne(g) && g.filters.every((f) => String(f && f.id).startsWith('implicit.'))
           const idx = statsOf(home).findIndex(isBaseGroup)
           vm = idx >= 0 ? groupVmAt(idx) : null
           if (vm) baseJoined = true
@@ -330,6 +334,7 @@
             vm = await createGroup(home, 'count')
             if (vm) { created.push('base'); setCount(vm, role) }
           }
+          if (vm) baseStale = statsOf(home).some((g, i) => i !== vm.group.id && (isOtherBase(g) || isImplicitOnly(g)))
         } else if (role === 'or' || role.startsWith('or:')) {
           // OR 은 다른 개수 그룹에 섞으면 그 그룹의 N 이 달라진다 — 누른 그룹이 개수 그룹이 아니면 새로 만든다.
           // 나눠 넣을 때는 누른 개수 그룹을 먼저 온 쪽 하나만 쓰고, 다른 쪽은 새 그룹을 만든다(한 그룹에 섞이면 나눈 뜻이 없다).

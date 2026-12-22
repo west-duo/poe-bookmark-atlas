@@ -1739,7 +1739,7 @@ function addResultMessage(res, label) {
   const refused = skipped.length - have - over
   const parts = []
   if (baseAdded) parts.push(`원하는 베이스 ${(res.bases ?? []).join('·')} 조건을 ${res.baseJoined ? '앞서 만든 베이스 그룹에 더했어요' : '새 그룹에 넣었어요'} — 그중 하나면 나와요.`)
-  if (res?.baseStale) parts.push('다른 유형에서 고른 베이스 그룹이 남아 있어요 — 거래소에서 그 그룹을 지워야 결과가 나와요.')
+  if (res?.baseStale) parts.push('고정 속성만 든 그룹이 따로 있어요 — 앞서 고른 베이스 그룹이면 거래소에서 지워야 결과가 나와요.')
   const valued = Array.isArray(res?.valued) ? res.valued.length : 0
   const created = Array.isArray(res?.created) ? res.created : []
   const spread = created.length || (Array.isArray(res?.roles) && res.roles.some((r) => r !== 'here'))

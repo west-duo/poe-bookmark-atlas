@@ -480,6 +480,12 @@ describe('stat-adder — 원하는 베이스만', () => {
     expect(store.state.persistent.stats[0].filters).toEqual([{ id: 'explicit.stat_3' }])
   })
 
+  it('북마크로 다시 연 검색처럼 누가 만든 그룹인지 몰라도, 고정 속성만 든 그룹이 따로 있으면 알린다', async () => {
+    const { store } = fakePage([{ type: 'count', token: 'gbase006' }, { type: 'count', token: 'gbase007' }])
+    store.state.persistent.stats[1] = { type: 'count', filters: [{ id: 'implicit.stat_9' }], value: { min: 1 } }
+    expect(await add('g1', 'gbase006', [base(1)])).toMatchObject({ created: ['base'], baseStale: true })
+  })
+
   it('다른 유형에서 만든 베이스 그룹에는 더하지 않고, 남아 있다고 알린다', async () => {
     fakePage([{ type: 'and', token: 'gbase005' }])
     expect((await add('f1', 'gbase005', [base(2)])).baseStale).toBe(false)
