@@ -1,13 +1,13 @@
 # poe-bookmark-atlas — AGENTS.md
 
-> **이 파일이 유일한 프로젝트 지침이다** (Claude Code·Codex 공통, 2026-09-24 `CLAUDE.md` 에서 옮김 — 그 전까지 `AGENTS.md` 는 이 파일을 가리키는 포인터였다). Claude Code(2.1.277+)는 저장소에 `CLAUDE.md` 가 없으면 이 파일을 읽는다 — **`CLAUDE.md` 를 다시 만들지 않는다.**
+> **이 파일이 유일한 프로젝트 지침이다** (Claude Code·Codex 공통). Claude Code(2.1.277+)는 저장소에 `CLAUDE.md` 가 없으면 이 파일을 읽는다 — **`CLAUDE.md` 를 다시 만들지 않는다.**
 
 전역 지침(공통 정본 `D:/github/dev-ref-docs/agent-instructions/AGENTS.md`)을 따른다. 본 문서는 프로젝트 특화 최소 선언만 담는다 (2026-07-07 생성, 작업 축적 시 보강).
 
-## 멀티 페르소나 도메인 (전역 §14)
+## 위험 신호 점검 도메인 (전역 §14)
 
 - **도메인**: Domain-Specific Tool
-- **핵심 페르소나**: Product Strategist (커뮤니티 가치) + Designer (Chrome Extension UX)
+- **먼저 볼 곳**: 커뮤니티에 쓸모가 있는지, Chrome 확장 UX
 - **체크리스트**: `D:\github\multi-persona-domain-review-framework\domains\domain-specific-tool\`
 
 ## 브랜치 전략 (전역 §4.7)
