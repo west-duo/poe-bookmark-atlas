@@ -123,14 +123,16 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     }
     if (e.x) head.appendChild(el(doc, 'span', 'ba-uq-corrupt', '타락 고유'))
     detail.appendChild(head)
-    const note = el(doc, 'p', 'ba-uq-note', '값을 넣은 줄만 걸러져요 · 빈칸이면 그 속성이 붙은 것만 봐요')
+    // 고를 줄이 없는 고유(타뷸라 라사 · 자료를 못 찾은 고유) — 이름만 넣는 길을 알리고 빈 표 머리는 그리지 않는다
+    const bare = !['i', 'f', 'm', 'mf'].some((k) => e[k]?.length) && !observed.get(uniqueKey(e))?.data?.lines?.length
+    const corruption = corruptionForUnique && corruptionLines(e)
+    const note = el(doc, 'p', 'ba-uq-note', bare ? `등록된 고유 속성이 없어요 · ${corruption?.length ? '타락 속성을 고르거나 ' : ''}「이 고유만 넣기」로 이름만 넣어 찾아요` : '값을 넣은 줄만 걸러져요 · 빈칸이면 그 속성이 붙은 것만 봐요')
     detail.appendChild(note)
     if (observe) detail.appendChild(observeBar(e))
     const cols = el(doc, 'div', 'ba-uq-cols')
     cols.setAttribute('aria-hidden', 'true')
     cols.append(el(doc, 'span', null, ''), el(doc, 'span', null, '속성'), el(doc, 'span', null, '최소'), el(doc, 'span', null, '최대'), el(doc, 'span', null, '역할'))
-    detail.appendChild(cols)
-    const corruption = corruptionForUnique && corruptionLines(e)
+    if (!bare || corruption?.length) detail.appendChild(cols)
     if (corruption?.length) {
       const card = createAffixBand(doc, {
         pool: 'corrupted', label: '타락 속성', meta: `${corruption.length}개`, startOpen: corruptionOpen,

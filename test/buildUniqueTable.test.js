@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { htmlLines, valuesByKey, matchLine, linesOf, preferPlainIds, applyObserved, parseUniquePage, chargeRows, pageVariants, ascendingRanges, fixCard, freshImplicits, baseImplicitBlocks, uniqueLines, skillLine } from '../scripts/build-unique-table.mjs'
+import { htmlLines, valuesByKey, matchLine, linesOf, preferPlainIds, applyObserved, parseUniquePage, chargeRows, pageVariants, ascendingRanges, fixCard, freshImplicits, baseImplicitBlocks, uniqueLines, skillLine, missingUniques, tradeNamed, mergeTiers, modBlocks, slugOfName, parsePagePool } from '../scripts/build-unique-table.mjs'
 import { fixedTemplatesOf } from '../src/lib/modLineMatch.js'
 
 // 문구는 poe2db 저장 HTML·거래소 목록의 실제 표기(2026-09-23). 틀려도 조용한 판정이라 대표 줄만 고정한다.
@@ -173,5 +173,84 @@ describe('PoE2 1.0 목록과 매물의 차이 메우기 (2026-12-23 매물 확�
     const t = (s) => ({ t: s })
     expect(uniqueLines([t('스킬 부여: 레벨 13 부패'), t('스킬 부여: 레벨 13 부패'), t('스킬 부여: 부패'), t('힘 +5'), t('힘 +5')]).map((l) => l.t))
       .toEqual(['스킬 부여: 레벨 13 부패', '힘 +5', '힘 +5'])
+  })
+})
+
+describe('PoE1 목록에 없는 고유 채우기 (2026-12-23)', () => {
+  const e = (name, type, more = {}) => ({ name, type, flags: { unique: true }, ...more })
+  const items = { result: [
+    { id: 'armour', entries: [
+      e('타뷸라 라사', '단순한 로브'), e('황혼의 황폐', '옛 장갑', { disc: 'legacy' }), e('황혼의 황폐', '새 장갑'),
+      e('데쉬렛의 조임쇠', '강철 건틀릿', { disc: 'legacy' }), e('헤드헌터', '가죽 허리띠'), e('헤드헌터', '옛 허리띠', { disc: 'legacy' }),
+      { type: '단순한 로브' },
+    ] },
+    { id: 'jewel', entries: [e('집중 전투', '진홍색 주얼'), e('집중 전투', '코발트색 주얼')] },
+    { id: 'tincture', entries: [e('들불 체관 ', '재껍질 팅크')] },
+    { id: 'map', entries: [e('액턴의 악몽', '지도', { disc: 'map' }), e('교두보', '지도', { disc: 'map' })] },
+    { id: 'currency', entries: [e('비전의 첫 번째 조각', '조각')] },
+  ] }
+  const known = [{ n: '헤드헌터', b: '가죽 허리띠' }, { n: '집중 전투', b: '진홍색 주얼' }, { n: '들불 체관', b: '재껍질 팅크' }]
+
+  it('없는 이름과 지금 베이스만 고른다 — 유산은 그것뿐일 때만, 지도·조각과 이미 있는 이름의 옛 베이스는 뺀다', () => {
+    expect(missingUniques(items, known)).toEqual([
+      { name: '타뷸라 라사', base: '단순한 로브' }, { name: '황혼의 황폐', base: '새 장갑' },
+      { name: '데쉬렛의 조임쇠', base: '강철 건틀릿', legacy: true }, { name: '집중 전투', base: '코발트색 주얼' },
+    ])
+  })
+  it('기존 항목의 이름·베이스를 거래소 표기로 — 못 찾으면 그대로', () => {
+    expect(tradeNamed({ n: '들불 체관', b: '재껍질 팅크', c: null }, items)).toEqual({ n: '들불 체관 ', b: '재껍질 팅크', c: null })
+    expect(tradeNamed({ n: '액턴의 악몽', b: '지도 (1등급)' }, items)).toEqual({ n: '액턴의 악몽', b: '지도' })
+    const gone = { n: '헤드헌터', b: '없는 허리띠' }
+    expect(tradeNamed(gone, items)).toBe(gone)
+  })
+  it('티어만 다른 풀 줄은 합치고, 문구가 다르면 따로 둔다', () => {
+    expect(mergeTiers([
+      { t: '적 기절 시 (10-19)%의 확률로 인내 충전 획득', id: 'a', v: [[10, 19]] }, { t: '적 기절 시 (20-30)%의 확률로 인내 충전 획득', id: 'a', v: [[20, 30]] },
+      { t: '방어도의 2% 적용', id: 'b', v: [[2, 2]] }, { t: '방어도의 3% 적용', id: 'b', v: [[3, 3]] },
+      { t: '피해 5% 증가', id: 'c', v: [[5, 5]] }, { t: '피해 5% 감소', id: 'c', v: [[-5, -5]] },
+      { t: '저항에 (-5--4)% 추가', id: 'd', v: [[-5, -4]] }, { t: '저항에 (-7--6)% 추가', id: 'd', v: [[-7, -6]] },
+    ])).toEqual([
+      { t: '적 기절 시 (10-30)%의 확률로 인내 충전 획득', id: 'a', v: [[10, 30]] }, { t: '방어도의 (2-3)% 적용', id: 'b', v: [[2, 3]] },
+      { t: '피해 5% 증가', id: 'c', v: [[5, 5]] }, { t: '피해 5% 감소', id: 'c', v: [[-5, -5]] },
+      { t: '저항에 (-7--4)% 추가', id: 'd', v: [[-7, -4]] },
+    ])
+  })
+  it('게임 데이터 줄 — 단일 범위만 괄호로, 빈 줄은 버린다', () => {
+    expect(modBlocks([
+      { lines: [{ stat: 'local_physical_damage_reduction_rating_+%', text: { kr: '방어도 80~100% 증가' } }] },
+      { lines: [{ stat: 'attack_minimum_added_fire_damage', text: { kr: '공격 시 화염 피해 (12-15)~(25-30) 추가' } }, { stat: 'attack_maximum_added_fire_damage', text: { kr: null } }] },
+    ])).toEqual([['방어도 (80-100)% 증가'], ['공격 시 화염 피해 (12-15)~(25-30) 추가']])
+    expect(slugOfName("Demigod's Touch")).toBe('Demigods_Touch')
+  })
+  it('변형끼리 같은 줄이 없으면 줄 전체를 풀로, 베이스 칸이 비면 받은 베이스로', () => {
+    const card = (name, base, ...mods) => `<div class="newItemPopup"><div class="itemName"><span class="lc">${name}</span></div><div class="itemName typeLine"><span class="lc">${base}</span></div>${mods.map((m) => `<div class="explicitMod">${m}</div>`).join('')}</div>`
+    const steel = card('강철의 군주', '진청록색 주얼', '가 1% 증가', '나 2% 증가') + card('강철의 군주', '진청록색 주얼', '나 2% 증가', '다 3% 증가') + card('강철의 군주', '진청록색 주얼', '다 3% 증가', '가 1% 증가')
+    expect(pageVariants(steel, '강철의 군주')[0]).toMatchObject({ explicit: [], pool: { pick: 2, lines: [['가 1% 증가'], ['나 2% 증가'], ['다 3% 증가']] } })
+    expect(pageVariants(card('파괴의 살', '', '가 1% 증가'), '파괴의 살', '무거운 화살통')[0]).toMatchObject({ base: '무거운 화살통', explicit: [['가 1% 증가']] })
+    expect(pageVariants(card('파괴의 살', '', '가 1% 증가'), '파괴의 살')).toEqual([])
+  })
+  it('설명 뒤에 가중치 열이 있는 표도 설명을 읽는다(빼앗긴 것)', () => {
+    const html = '<h5 class="card-header">Charm Mods /1 </h5><table><thead><tr><th>이름</th><th>레벨</th><th>Pre/Suf</th><th>Description</th><th>Weight</th></tr></thead><tbody><tr><td>저거넛의</td><td>1</td><td>접두어</td><td><span>힘 8% 증가</span></td><td>100</td></tr></tbody></table>'
+    expect([...parsePagePool(html, '빼앗긴 것')]).toEqual([{ t: '힘 8% 증가' }])
+    expect(parsePagePool(html, '다른 고유')).toBeNull()
+  })
+  it('매물 줄은 레벨 없는 스킬 부여에도 이어지고, 끝이 굴림 범위인 줄도 버리지 않는다', () => {
+    const entries = [{ id: 'explicit.effect_1', text: '시간의 선구자 소환 부여' }, { id: 'explicit.stat_2', text: '회피 +#' }]
+    const entry = { n: '얽매이지 않은 흐름', b: '헝겊 허리띠', c: 'Belt', f: [{ t: '1레벨 시간의 선구자 소환 부여' }] }
+    applyObserved(entry, { l: [{ h: 'explicit.effect_1', t: '시간의 선구자 소환 부여', c: 10 }, { h: 'explicit.stat_2', t: '회피 +(20-40)', c: 10, lo: 20, hi: 40 }] }, { entries, regular: new Set() })
+    expect(entry.f[0].id).toBe('explicit.effect_1')
+    expect(entry.f[1]).toMatchObject({ t: '매물에서 본 속성', o: 1, p: [{ t: '회피 +(20-40)', id: 'explicit.stat_2', v: [[20, 40]] }] })
+  })
+  it('바뀌기 전 매물의 줄(w)은 고정 줄을 무작위로 바꾸지 않고, 매물이 확인해 준 짝(y)은 값도 받는다', () => {
+    const entries = [{ id: 'explicit.stat_1', text: '반경 내 지능이 40 이상이면 황폐의 시전 속도 #% 증가' }, { id: 'explicit.stat_2', text: '반경 내 지능이 40 이상이면 황폐의 이동 방해 지속시간 #% 증가' }, { id: 'explicit.stat_3', text: '한 번에 덫 최대 #개 추가 설치' }]
+    const make = () => ({ n: '퍼져가는 부패', b: '코발트색 주얼', c: 'Jewel', f: [{ t: '반경 내 지능이 40 이상이면 황폐의 시전 속도 30% 감소', id: 'explicit.stat_1', v: [[-30, -30]] }] })
+    const old = { h: 'explicit.stat_2', t: '반경 내 지능이 40 이상이면 황폐의 이동 방해 지속시간 50% 증가', c: 10, lo: 50, hi: 50 }
+    const ctx = { entries, regular: new Set() }
+    const entry = make()
+    applyObserved(entry, { l: [{ ...old, w: 1 }] }, ctx)
+    expect(entry.f).toEqual([make().f[0], { t: '매물에서 본 속성', k: 'r', o: 1, p: [{ t: old.t, id: old.h, v: [[50, 50]] }] }])
+    const trap = { n: '저렴한 건축 모조품', b: '진청록색 주얼', c: 'Jewel', f: [{ t: '한 번에 설치 가능한 덫 5개 감소' }] }
+    applyObserved(trap, { l: [{ h: 'explicit.stat_3', t: '한 번에 설치 가능한 덫 5개 감소', c: 10, lo: -5, hi: -5, y: 1 }] }, ctx)
+    expect(trap.f).toEqual([{ t: '한 번에 설치 가능한 덫 5개 감소', id: 'explicit.stat_3', v: [[-5, -5]] }])
   })
 })
