@@ -16,7 +16,7 @@ POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확
 - 검증: npm test 1,253건 · npm run build·MIT 고지 확인. 임시 크로미움에 빌드를 올려 1.2.1 사용자 상태에서 두 게임의 새로워진 기능 카드와 업데이트 노트가 오류 없이 뜨는 것을 확인. 실제 거래소 확인은 각 절에 적었다.
 - 가중 합계는 베타 표시를 그대로 둔다(라이브 확인 #168 이 아직 열려 있다).
 - **반영(2026-12-24, 사용자 승인)**: main 을 develop `c47da6b`(#189)로 앞감기 · 태그 `v1.2.2`(같은 커밋) · [GitHub 릴리즈](https://github.com/west-duo/poe-bookmark-atlas/releases/tag/v1.2.2)(본문 = 업데이트 노트). 스토어가 반려하면 태그를 옮기지 말고 1.2.3 으로 간다.
-- **남은 것: 사용자가 스토어에 업로드·심사 제출.**
+- **스토어: 2026-12-24 사용자가 1.2.2 를 업로드·심사 제출함. 승인·게시는 미확인.** 게시 버전은 크롬 업데이트 서버(`clients2.google.com/service/update2/crx?response=updatecheck…`, 확장 id 는 `CHROMEWEBSTORE.md`)로 조회할 수 있다.
 
 ## PoE1 고유 — 고를 수 없던 줄 잇기 (2026-12-23, 미배포)
 
