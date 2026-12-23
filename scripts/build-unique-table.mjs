@@ -21,12 +21,13 @@
 //   줄 = { t: 문구, id?: 거래소 조건 id, alt?: [후보 id — 문구가 같은 조건이 둘 이상], v?: [[최소,최대], …] 값 자리별,
 //          k?: 'r'(무작위 풀 자리표시), p?: [{t, id?, alt?, all?, v?}] 무작위 풀(개별 페이지 표, 없으면 거래소 문구 규칙 —
 //          all = 두 줄짜리 속성의 조건 둘), r?: 무작위로 붙는 개수 }
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { classFromBaseName } from '../src/lib/itemClass.js'
 import { loadStats } from './build-tier-table.mjs'
+import { implicitTexts } from './build-base-implicits.mjs'
 import { lineCondition, tradeIndexes, valuesByKey, flipped, fixedTemplatesOf } from '../src/lib/modLineMatch.js'
 import { normalizeTradeText } from '../src/lib/statTextNorm.js'
 import { DATA_LOCK, resolveLockedGameDataRoot } from './poe-game-data-lock.mjs'
@@ -50,6 +51,9 @@ const BASE_MAP_FILE = { poe2: 'pobBaseMap.json', poe1: 'pobBaseMap.poe1.json' }
 
 const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' }
 
+/** 「감소 (50-40)%」처럼 큰 수가 앞에 온 범위를 작은 수부터로 — 화면 문구가 늘 「최소-최대」가 되게. */
+export const ascendingRanges = (t) => t.replace(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, (all, a, b) => (Number(a) > Number(b) ? `(${b}-${a})` : all))
+
 /**
  * 속성 칸 하나의 HTML → 줄 목록. 범위의 대시(`<span class="ndash">—</span>`)는 게임 데이터와 같은 `-` 로 바꾼다
  * (statTextNorm 이 `(30-35)` 모양을 값 자리로 읽는다).
@@ -60,6 +64,8 @@ export function htmlLines(inner) {
     .split(/<br\s*\/?>/i)
     // poe2db 가 풀지 못한 키워드 표기 `[HitDamage|명중]` → 게임 문구 「명중」
     .map((s) => s.replace(/<[^>]+>/g, '').replace(/\[[^\]|]+\|([^\]]+)\]/g, '$1').replace(/&[#\w]+;/g, (e) => ENTITIES[e] ?? e).replace(/\s+/g, ' ').trim())
+    // 여는 괄호·구분자를 잃은 키워드 「Block막아낼]」(천공의 죔쇠) → 「막아낼」
+    .map((s) => ascendingRanges(s.replace(/(^|\s)[A-Za-z]+([가-힣]+)\]/g, '$1$2')))
     .filter(Boolean)
 }
 
@@ -127,10 +133,10 @@ export function parseUniquePage(html) {
 // 키스톤 풀을 가로챈다(2026-11-17)
 const HIDDEN = /^[a-z]|\(Hidden\)$|\[\d+\]$|^\[Six Linked\]$/
 // 무작위 풀 자리표시 — `[3 Random Socket Modifiers]`, 줄 중간의 `[Random Curse]`, `Random 1 Keystone Passive Skill [1,33]`,
-// 마법사의 피의 `Mages Legacy의 유산`(poe2db 가 무작위 유산 이름을 풀지 못한 자리),
+// 마법사의 피의 `Mage's Legacy의 유산`(poe2db 가 무작위 유산 이름을 풀지 못한 자리),
 // 통과의례의 `… [Azmeri Spirit] …`(영문 대괄호 자리 — 개별 페이지 표에 혼백 10가지)
 // 살점 도가니의 `(20-10)% less [random stat]`(소문자 — 개별 페이지 표에 ○○ 감폭 6가지)
-const RANDOM_SLOT = /^\[[^\]]+\]$|\[Random [^\]]*\]|^Random \d|^Mages Legacy의 유산$|\[[A-Z][A-Za-z' ]+\]|^할당 Passive Skill$|^모든 Specific Skill |\[random stat\]/
+const RANDOM_SLOT = /^\[[^\]]+\]$|\[Random [^\]]*\]|^Random \d|^Mage'?s Legacy의 유산$|\[[A-Z][A-Za-z' ]+\]|^할당 Passive Skill$|^모든 Specific Skill |\[random stat\]|^Grants .+ random \w+ Affinity$/
 
 /**
  * 무작위 자리 → 거래소 조건 풀 — **개별 페이지에 「속성 부여」 표가 없을 때만** 쓰는 대체 규칙. 거래소 능력치 목록에서 문구로
@@ -141,7 +147,11 @@ const RANDOM_SLOT = /^\[[^\]]+\]$|\[Random [^\]]*\]|^Random \d|^Mages Legacy의 
  */
 const RANDOM_POOLS = [
   { slot: /^\[(\d+) Random Socket Modifiers\]$/, title: '채운 홈 하나당 속성', entry: (e) => e.id.startsWith('explicit.') && e.text.startsWith('채운 홈 하나당 ') },
-  { slot: /^Mages Legacy의 유산$/, title: '마법사의 유산', entry: (e) => /^explicit\.stat_264262054\|\d+$/.test(e.id) },
+  { slot: /^Mage'?s Legacy의 유산$/, title: '마법사의 유산', entry: (e) => /^explicit\.stat_264262054\|\d+$/.test(e.id) },
+  // 창백한 군주의 요구 — 「Grants a random Lesser Affinity」. 거래소는 「Lesser ○○ Affinity 부여」 선택형 조건(이름은 게임도 영문)
+  { slot: /random Lesser Affinity$/, title: 'Lesser Affinity', entry: (e) => /^explicit\.stat_1867001943\|\d+$/.test(e.id) },
+  { slot: /random Moderate Affinity$/, title: 'Moderate Affinity', entry: (e) => /^explicit\.stat_3850797892\|\d+$/.test(e.id) },
+  { slot: /random Greater Affinity$/, title: 'Greater Affinity', entry: (e) => /^explicit\.stat_2541588780\|\d+$/.test(e.id) },
   // 과대망상 — 「할당 Passive Skill」 3줄(poe2db 가 무작위 패시브 이름을 풀지 못한 자리). 거래소는 「할당 ○○」 선택형 조건
   { slot: /^할당 Passive Skill$/, title: '할당하는 패시브 스킬', entry: (e) => /^explicit\.stat_2954116742\|\d+$/.test(e.id) },
   // 믿음의 분광기 — 「모든 Specific Skill 스킬 레벨 +(1-3)」. 거래소는 「모든 ○○ 스킬 레벨 +#」 선택형 조건(값 = 레벨)
@@ -188,6 +198,78 @@ function statDictTemplates(game) {
   return fixedTemplatesOf(Object.keys(JSON.parse(readFileSync(f, 'utf8'))))
 }
 
+/** 목록 카드의 본 속성 줄 가운데 매물과 다른 것 — 이름 → [목록 문구, 바꿀 문구(없으면 뺀다)]. 2026-12-23 매물로 확인. */
+const CARD_FIXES = {
+  // 목록이 무작위 스킬 자리를 「모든 스킬 레벨」로 적어, 이 주얼에 없는 고정 조건에 이어졌다
+  '믿음의 분광기': [[/^모든 스킬 레벨 \+\((\d+)-(\d+)\)$/, '모든 Specific Skill 스킬 레벨 +($1-$2)']],
+  // 매물에는 없는 줄 — 고르면 결과가 0건이 된다
+  '대지결속': [[/^치명타 명중 시 낙뢰 스킬 발동$/, null]],
+  '시신걸음': [[/^스킬 부여: 부패$/, null]],
+  '이그니페리스': [[/^Every 4 seconds, /, null]],
+}
+export function fixCard(name, blocks) {
+  const fixes = CARD_FIXES[name]
+  if (!fixes) return blocks
+  return blocks.map((block) => block.flatMap((t) => {
+    const hit = fixes.find(([re]) => re.test(t))
+    return !hit ? [t] : hit[1] === null ? [] : [t.replace(hit[0], hit[1])]
+  })).filter((b) => b.length)
+}
+/** 개별 페이지 표가 그 고유의 무작위 속성 전부인 것 — 매물 10개의 무작위 줄 47개가 모두 표에 있었다(2026-12-23). */
+const PAGE_IS_POOL = new Set(['쿨레막의 손아귀'])
+const pagePoolLine = (page, ctx) => ({ t: '무작위 속성', k: 'r', p: poolRows(page, ctx) })
+
+/**
+ * 고유 카드의 기본 속성에서 같은 문구인데 값만 낡은 줄을 베이스 값으로. 목록은 베이스가 둘인 고유의 둘째 베이스 값을
+ * 갱신하지 않는다(심야의 끈 생가죽 허리띠 20-30% ↔ 베이스 30-40%). 서판의 「잔여 사용 횟수」는 고유가 따로 정하므로 둔다.
+ */
+export function freshImplicits(card, baseBlocks) {
+  const shape = (t) => t.replace(/-?\d+(?:\.\d+)?/g, '#').replace(/\(#-#\)/g, '#')
+  const byShape = new Map((baseBlocks ?? []).map((b) => [shape(b.join('\n')), b]))
+  return card.map((b) => {
+    const t = b.join('\n')
+    return t.includes('잔여 사용 횟수') ? b : byShape.get(shape(t)) ?? b
+  })
+}
+
+/**
+ * 베이스 이름 → 고정 속성 문장 묶음(lock 판 `<game>/json/**`). 고유는 베이스의 고정 속성을 그대로 갖는다
+ * (2026-12-23 매물 329건 대조 — PoE2 1.0 이 베이스를 바꾼 고유 20종 모두 이 값과 같았다. 같은 판의 고유 파일은 네뷸록이 틀렸다).
+ * 같은 이름의 베이스가 여럿이고 속성이 다르면(PoE1 쌍보석 반지) 어느 것인지 모르므로 뺀다.
+ */
+export function baseImplicitBlocks(bases) {
+  const out = new Map()
+  for (const b of bases) {
+    const name = b?.name?.kr
+    if (!name || !('implicits' in b) || b.tags?.includes('trade_market_legacy_item')) continue
+    const blocks = (b.implicits ?? []).flatMap((m) => {
+      // 「최소~최대」 짝(추가 피해)의 ~ 는 범위가 아니다
+      const pair = (m.lines ?? []).some((l) => /_minimum_/.test(l.stat ?? ''))
+      return implicitTexts(m.lines ?? []).filter(Boolean)
+        .map((t) => (pair ? t : t.replace(/(-?\d+(?:\.\d+)?)~(-?\d+(?:\.\d+)?)/g, '($1-$2)')).split('\n'))
+    })
+    const cur = out.get(name)
+    if (cur === undefined) out.set(name, blocks)
+    else if (JSON.stringify(cur) !== JSON.stringify(blocks)) out.set(name, null)
+  }
+  for (const [k, v] of out) if (!v) out.delete(k)
+  return out
+}
+
+function loadBases(game) {
+  const list = []
+  const visit = (v) => {
+    if (Array.isArray(v)) return v.forEach(visit)
+    if (!v || typeof v !== 'object') return
+    if (v.name?.kr) list.push(v)
+    else Object.values(v).forEach(visit)
+  }
+  const dir = join(resolveLockedGameDataRoot({ startDir: here }), game, 'json')
+  for (const f of readdirSync(dir, { recursive: true })) if (String(f).endsWith('_base_types.json')) visit(JSON.parse(readFileSync(join(dir, String(f)), 'utf8')))
+  if (!list.length) throw new Error(`베이스 데이터가 비었습니다: ${dir}`)
+  return list
+}
+
 function passiveNames(game = 'poe2') {
   const root = resolveLockedGameDataRoot({ startDir: here })
   const f = join(root, game, 'passives.json')
@@ -220,12 +302,12 @@ function poolCondition(t, { desecrated, indexes, explicitIndex, pool }) {
   const index = desecrated ? indexes?.[DESECRATED_GROUP] : explicitIndex
   if (index) {
     for (const text of [t, `${t}(주얼)`]) {
-      const { ids, v } = lineCondition(text, index, desecrated ? null : pool, { fixedTemplates: FIXED_TEMPLATES })
+      const { ids, v } = tradeCondition(text, index, desecrated ? null : pool)
       if (ids.length) return { ids, v }
     }
   }
   const skill = skillLine(t, indexes?.[SKILL_GROUP])
-  return skill ? { ids: [skill.id], v: skill.v ?? null } : { ids: [], v: null }
+  return skill ? { ids: skill.alt ?? [skill.id], v: skill.v ?? null } : { ids: [], v: null }
 }
 
 /** 페이지 표의 줄들 → 풀 줄 `{t, id?|alt?|all?, v?}`. 두 줄짜리 속성은 줄마다 조건 하나일 때만 둘 다(`all`, 값 없음). */
@@ -419,16 +501,27 @@ export function randomLine(text, ctx = {}) {
 // 스킬 부여 — poe2db 「스킬 부여: 레벨 11 녹아내린 소나기」 ↔ 거래소 「스킬」 그룹 「스킬 부여: #레벨 녹아내린 소나기」.
 // 레벨이 없는 줄(「스킬 부여: 창 투척」)은 거래소에 같은 이름이 있을 때만 붙고 값은 비운다.
 const SKILL_GRANT = /^스킬 부여: (?:레벨 (\d+) )?(.+)$/
+// 거래소가 다른 이름으로 부르는 스킬 — 고유 이름 + 그 조건으로 검색해 매물이 나오는 것을 확인했다(2026-12-23)
+const SKILL_NAMES = {
+  '생명 잔류물': '생명력 잔류물', // 계약
+  '조각한 말뚝': '조각한 말뚝 장전', // 속죄
+  '진혼곡': '진혼곡 작곡', // 최후의 한탄
+  '해골 전사': '해골 전사 소환수', // 어둠의 모독자·검은 눈물의 손
+}
 export function skillLine(text, skillIndex) {
   const m = SKILL_GRANT.exec(text)
   if (!m || !skillIndex) return null
-  const ids = skillIndex.get(normalizeTradeText(`스킬 부여: #레벨 ${m[2]}`))
-  if (!ids || ids.length !== 1) return null
-  const out = { t: text, id: ids[0] }
-  if (m[1]) out.v = [[Number(m[1]), Number(m[1])]]
+  const of = (name) => skillIndex.get(normalizeTradeText(`스킬 부여: #레벨 ${name}`))
+  const ids = of(m[2]) ?? of(SKILL_NAMES[m[2]])
+  if (!ids?.length) return null
+  // 같은 이름의 스킬 조건이 둘이면(시신걸음 「부패」, 비르나바스 「폭풍 시전자」) 둘 중 하나로 찾는다
+  const out = ids.length === 1 ? { t: text, id: ids[0] } : { t: text, alt: ids }
+  // 둘 중 하나로 찾는 줄에는 값 칸이 열린다 — 매물의 레벨은 제각각(1~20)이라 목록의 레벨을 안내하지 않는다
+  if (m[1] && out.id) out.v = [[Number(m[1]), Number(m[1])]]
   return out
 }
 
+let GAME = 'poe2' // main 이 바꾼다 — TRADE_IDS 는 PoE2 매물로만 확인했다
 let STATS = null // 무작위 풀·스킬 부여용 — main 이 채운다
 // 숫자가 박힌 거래소 조건을 이을 근거 — 게임 사전의 `#` 형태 문구(modLineMatch fixedNumberMatch). main 이 lock 판 사전으로 채운다
 let FIXED_TEMPLATES = null
@@ -449,10 +542,61 @@ export function preferPlainIds(ids) {
   return plain.length === 1 && plain.length < ids.length ? plain : ids
 }
 
+/**
+ * 거래소가 다른 문구로 들고 있는 조건 — 목록 문구를 거래소 문구로 바꿔 찾는다(화면 문구는 목록 그대로).
+ * 모두 매물의 줄 hash 로 확인했다(2026-12-23, 현재 리그). 목록 문구로 못 찾았을 때만 쓴다.
+ */
+const TRADE_WORDING = [
+  // 앗지리의 걸음 「튕겨내기로 방지하는 피해량 -10%」 = explicit.stat_3552135623
+  [/^튕겨내기로 방지하는 피해량 (.+)$/, '튕겨낸 명중의 피해 중 방지하는 피해 $1'],
+  // 공포주먹 = explicit.stat_3571024603
+  [/^치명타 명중이 1회 꿰뚫음$/, '치명타 명중이 꿰뚫음'],
+  // 검은 고양이·버림받은 팔찌(호신부) = explicit.stat_2541588185. 다른 유형의 「지속시간」은 자기 조건에 먼저 이어진다
+  [/^(지속시간 \S+ 증가)$/, '$1(호신부)'],
+  // 베렉의 반지 — 거래소는 얼음·점화·감전 세 문구를 조건 하나(explicit.stat_2626360934)로 묶고 얼음 문구만 싣는다
+  [/^(원소 지대 효과로 향상될 수 있는 바람 스킬이\n)(?:감전|점화) (지대로 향상된 것으로 간주됨)$/, '$1얼음 $2'],
+  // 조련 — 세 확률이 조건 하나(explicit.stat_1555892157)고 거래소 문구는 첫 확률만 적는다
+  [/^(원소 지대 효과로 향상될 수 있는 바람 스킬이)\n(\S+) 확률로 점화 지대로 향상된 것으로 간주되고,\n[^\n]+\n[^\n]+$/, '$1 $2 확률로\n점화 지대로 향상된 것으로 간주됨'],
+]
+/**
+ * 문구를 바꿔도 못 잇는 조건 — 매물의 줄 hash 가 알려 준 번호(2026-12-23, 고유마다 매물 8~10개가 모두 같은 번호).
+ * 거래소 문구와 값의 뜻이 달라(「물리 피해 없음」 = 「물리 피해 #% 증가」 -100) 값은 비운다.
+ */
+const TRADE_IDS = [
+  [/^물리 피해 없음$/, 'explicit.stat_1509134228'], // 겨울의 추위·오로의 희생·보초·하늘의 편린
+  [/^투사체 공격 시 1회 추가 연쇄$/, 'implicit.stat_1028592286'], // 벨문드의 파멸
+  [/^이 무기로 명중 시 꿰뚫기 \d+회 유발$/, 'explicit.stat_3386654651'], // 벨문드의 파멸
+  [/^이 무기로 명중 시 동결된 적을 \d+번 꿰뚫음$/, 'explicit.stat_2380815789'], // 겨울의 추위
+  [/^이 무기의 매복 명중이 준 피해의 \S+ 동일한\n타락한 피를 명중 시 유발$/, 'implicit.stat_435806025'], // 독사의 서약
+  [/^5초마다 번갈아 적용:\n방어도 100% 증가\n회피 100% 증가$/, 'explicit.stat_3686924792'], // 무사 수행 기사
+  [/^플레이어가 유발하는 저주의 강도 0$/, 'explicit.stat_2939415499'], // 경계 감개
+  [/^스킬의 마나 소모가 생명력 소모로 전환$/, 'explicit.stat_2480498143'], // 그림자의 짐
+  [/^명중 시 원소 노출을 유발하여, 총 원소 저항을 \S+ 낮춤$/, 'explicit.stat_533542952'], // 속삭이는 얼음
+  [/^처치 시 생명력의 \d+% 상실$/, 'explicit.stat_2023107756'], // 아우르시즈
+  [/^현재 에너지 보호막이 원소 피해 감소도 부여$/, 'explicit.stat_2342939473'], // 숭배의 비단
+  [/^막아낼 시 마나 최대치의 \d+% 상실$/, 'explicit.stat_3041288981'], // 라즈워의 보석
+  [/^막아낼 시 적이 쇠약화 저주에 걸림$/, 'explicit.stat_3830953767'], // 론델 드 에조
+  [/^효과를 받는 동안 적에게 명중되어 받는 번개 피해에 불운 적용$/, 'explicit.stat_3246948616'], // 검은 고양이
+  // 올로스의 결의 — 매물의 번호는 stat_3614871769(문구가 DNT-UNUSED)인데 문구가 맞는 이 조건으로도 같은 1,017건이 나온다
+  [/^효과가 종료되면 현재 룬 수호의 \d+%를 상실하고\n\d+초 동안 상실량의 \d+%를 가호로 획득$/, 'explicit.stat_555644318'],
+  // 거래소 문구가 「명중을 Block막아낼] 시」로 깨져 있다
+  [/^적에게 명중되어 받는 번개 피해에 불운 적용$/, 'explicit.stat_4224965099'], // 지식의 매듭
+  [/^방패를 올린 동안 명중을 막아낼 시 방어 상승 획득$/, 'explicit.stat_331546874'], // 천공의 죔쇠
+  [/^치명타 명중 시 \S+ 확률로 일촉즉발 부여$/, 'explicit.stat_2931872063'], // 대재앙의 씨앗(함양)
+]
+const hasId = (index, id) => [...(index?.values() ?? [])].some((ids) => ids.includes(id))
+function tradeCondition(text, index, pool) {
+  const found = lineCondition(text, index, pool, { fixedTemplates: FIXED_TEMPLATES })
+  if (found.ids.length) return found
+  for (const [re, to] of TRADE_WORDING) if (re.test(text)) return lineCondition(text.replace(re, to), index, pool)
+  if (GAME === 'poe2') for (const [re, id] of TRADE_IDS) if (re.test(text) && hasId(index, id)) return { ids: [id], v: null }
+  return found
+}
+
 /** 줄 → 산출물 줄. */
 function lineOut(text, index, pool) {
   if (RANDOM_SLOT.test(text)) return randomLine(text, { payload: STATS?.payload, page: PAGE, indexes: STATS?.indexes, explicitIndex: index, pool, used: PAGE_USED, affixD: DESECRATED_D })
-  const found = lineCondition(text, index, pool, { fixedTemplates: FIXED_TEMPLATES })
+  const found = tradeCondition(text, index, pool)
   const ids = preferPlainIds(found.ids)
   const { v } = found
   const out = { t: text }
@@ -474,6 +618,14 @@ function foldRandom(lines) {
   return out
 }
 
+const GRANTED = '스킬 부여'
+/** 같은 줄이 두 번 실린 카드(시신걸음 「스킬 부여: 레벨 13 부패」 둘) — 하나만. 레벨 없는 같은 스킬 줄도 레벨 있는 줄로 합친다. */
+export function uniqueLines(lines) {
+  const plain = (t) => t.replace(/: 레벨 \d+ /, ': ')
+  return lines.filter((l, at) => !lines.some((o, j) => j !== at && l.t.startsWith(GRANTED)
+    && (o.t === l.t ? j < at : plain(l.t) === l.t && plain(o.t) === l.t)))
+}
+
 /**
  * 칸 묶음 → 줄. 칸 하나가 여러 줄이면 **먼저 통째로** 잇는다(한 속성이 줄바꿈된 경우 — 거래소 문구도 한 조건).
  * 안 붙으면 줄마다, 그래도 못 붙은 이웃 줄은 둘씩 붙여 본다.
@@ -492,12 +644,12 @@ export function linesOf(blocks, index, pool, counts) {
     }
     flat.push(...shown.map((t) => lineOut(t, index, pool)))
   }
-  // poe2db 는 한 속성을 칸 여러 개로 쪼개기도 한다(「혈장벽」 두 칸, 「전호의 보관자」 세 칸) — 못 붙은 이웃을 3줄·2줄로 이어 본다
+  // poe2db 는 한 속성을 칸 여러 개로 쪼개기도 한다(「혈장벽」 두 칸, 「전호의 보관자」 세 칸) — 못 붙은 이웃을 4줄·3줄·2줄로 이어 본다
   const loose = (l) => l && !l.id && !l.alt && l.k !== 'r'
   const out = []
   for (let i = 0; i < flat.length; i++) {
     let joined = null
-    for (const size of [3, 2]) {
+    for (const size of [4, 3, 2]) {
       const win = flat.slice(i, i + size)
       if (win.length < size || !win.every(loose)) continue
       const tried = lineOut(win.map((l) => l.t).join('\n'), index, pool)
@@ -505,7 +657,10 @@ export function linesOf(blocks, index, pool, counts) {
     }
     if (joined) { out.push(joined.line); i += joined.size - 1 } else out.push(flat[i])
   }
-  return foldRandom(out)
+  // 한글이 한 글자도 없고 조건도 못 찾은 줄은 풀지 못한 표기다 — 고를 수도 읽을 수도 없어 뺀다(숨은 줄로 센다)
+  const shown = out.filter((l) => l.id || l.alt || l.k || /[가-힣]/.test(l.t))
+  counts.hidden += out.length - shown.length
+  return foldRandom(shown)
 }
 
 /**
@@ -785,6 +940,7 @@ async function main() {
   const arg = (name, fallback) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : fallback }
   const game = arg('--game', 'poe2')
   if (!SITE[game]) { console.error(`모르는 게임: ${game}`); process.exit(1) }
+  GAME = game
   PAGES = join(CACHE, SITE[game].dir, 'pages')
   SITE_HOST = SITE[game].host
   const listPath = arg('--list', join(CACHE, SITE[game].dir, 'unique-item.kr.html'))
@@ -806,6 +962,8 @@ async function main() {
   const affixes = JSON.parse(readFileSync(join(here, '..', 'src', 'lib', `statAffixes.${game}.json`), 'utf8'))
   const baseMap = JSON.parse(readFileSync(join(here, '..', 'src', 'lib', BASE_MAP_FILE[game]), 'utf8'))
   const tradeUniques = new Set()
+  const legacyUniques = new Set() // 더 떨어지지 않는 유산 — 매물이 옛 값 그대로라 베이스의 지금 값을 씌우지 않는다
+  for (const g of items.result ?? []) for (const e of g.entries ?? []) if (e.name && e.disc === 'legacy') legacyUniques.add(`${e.name}\u0000${e.type}`)
   for (const g of items.result ?? []) for (const e of g.entries ?? []) if (e.flags?.unique && e.name) tradeUniques.add(`${e.name}\u0000${e.type}`)
   // 매물 관찰(있으면) — 형제 가족을 가릴 때 비고유 속성 풀은 빼야 한다(「화염 저항」↔「냉기 저항」은 고유의 무작위가 아니다)
   // 저장소에 싣는다(scripts/data/) — 캐시에 두면 다음 빌드가 이 개선을 조용히 잃는다
@@ -825,6 +983,7 @@ async function main() {
   const pageExtra = [] // 자리에도 변형에도 안 쓴 표 — 사람이 볼 목록
   const names = passiveNames(game) // 매물 관찰의 영문 키스톤 이름 찾기와 풀 이름 한글화에 함께 쓴다
   FIXED_TEMPLATES = statDictTemplates(game)
+  const baseBlocks = baseImplicitBlocks(loadBases(game))
   // 삿된 속성 문구 → 그 속성이 (어느 고유 카드에서든) 대신하는 고정 줄 문구들 — 카드에 바뀌는 줄이 빈 경우의 추론용(foulbornLines)
   const swapByMod = new Map()
   for (const c of mutated.values()) {
@@ -893,9 +1052,13 @@ async function main() {
     // 「[One to three random synthesis implicit modifiers]」 에 전령 명시 풀이 고정 id 로 붙었다(독립 검토 2026-11-17)
     const pageForExplicit = PAGE
     PAGE = null
-    const i = linesOf(card.implicit, indexes[IMPLICIT_GROUP], pool, counts)
+    const i = uniqueLines(linesOf(legacyUniques.has(`${card.name}\u0000${card.base}`) ? card.implicit : freshImplicits(card.implicit, baseBlocks.get(card.base)), indexes[IMPLICIT_GROUP], pool, counts))
     PAGE = pageForExplicit
-    const f = linesOf(card.explicit, explicitIndex, pool, counts)
+    const f = linesOf(fixCard(card.name, card.explicit), explicitIndex, pool, counts)
+    if (PAGE?.length && PAGE_IS_POOL.has(card.name)) {
+      f.push(pagePoolLine(PAGE, { indexes, explicitIndex, pool, desecrated: false }))
+      PAGE_USED.page = true
+    }
     const m = cult?.partial ? foulbornLines(cult, f, { explicitIndex, pool, counts, swapByMod }) : linesOf(cult?.mutated ?? [], explicitIndex, pool, counts)
     if (i.length) entry.i = i
     if (f.length) entry.f = f
@@ -917,13 +1080,36 @@ async function main() {
   }
   if (extend) {
     const byKey = new Map(u.map(e => [e.n + '\u0000' + e.b, e]))
+    const kept = []
     for (const entry of previous) {
       const key = entry.n + '\u0000' + entry.b
-      // 이전 표의 속성은 보존하되 방패처럼 분리된 부위는 현재 베이스로 다시 연결한다.
-      if (tradeUniques.has(key)) byKey.set(key, { ...entry, c: classOfBase(entry.b, baseMap, affixes, game) ?? entry.c })
+      // 새 목록에 있는 고유는 새 값이 이긴다. 없는 것만 이전 표에서 이어 쓴다(부위는 현재 베이스로 다시 연결).
+      if (!tradeUniques.has(key) || byKey.has(key)) continue
+      kept.push(`${entry.n} (${entry.b})`)
+      const next = { ...entry, c: classOfBase(entry.b, baseMap, affixes, game) ?? entry.c }
+      // 함양판의 고정 줄은 1.0 부터 뺀다 — 매물에서 함양이 지우는 줄이 매번 달라(2026-12-23, 고유 6개 60건) 「함양 시 사라짐」이 틀린다
+      delete next.mf
+      // 기본 속성은 게임 데이터의 베이스 값으로 새로 고친다. 스킬 부여·호신부 슬롯 줄은 베이스 데이터에 없으므로 그대로 둔다.
+      const blocks = legacyUniques.has(key) ? null : baseBlocks.get(entry.b)
+      if (blocks) {
+        const i = [...(entry.i ?? []).filter((l) => l.t.startsWith(GRANTED) || l.t.startsWith('호신부 슬롯')), ...linesOf(blocks, indexes[IMPLICIT_GROUP], poolOf(affixes, next.c), counts)]
+        delete next.i
+        if (i.length) next.i = i
+      }
+      byKey.set(key, next)
     }
     u.splice(0, u.length, ...byKey.values())
+    console.log(`새 자료가 없어 이전 표를 그대로 둔 고유 ${kept.length}개: ${kept.join(' · ')}`)
   }
+  // 기본 속성이 게임 데이터의 베이스와 다른 고유 — 목록이 낡았거나 고유가 따로 가진 것이라 사람이 본다
+  const idsOf = (lines) => new Set(lines.filter((l) => !l.t.startsWith(GRANTED)).map((l) => l.id ?? l.alt?.join('+') ?? l.t))
+  const implicitDiff = u.filter((e) => {
+    const blocks = baseBlocks.get(e.b)
+    if (!blocks) return false
+    const want = idsOf(linesOf(blocks, indexes[IMPLICIT_GROUP], poolOf(affixes, e.c), { hidden: 0 }))
+    const have = idsOf(e.i ?? [])
+    return [...want].some((k) => !have.has(k)) || [...have].some((k) => !want.has(k))
+  }).map((e) => `${e.n} (${e.b}): ${(e.i ?? []).map((l) => l.t).join(' / ') || '없음'} ↔ ${(baseBlocks.get(e.b) ?? []).flat().join(' / ') || '없음'}`)
   const koNames = koreanizePoolNames(u, names)
   console.log(`풀 이름 한국어로: ${koNames}줄`)
   const orphanMutated = [...mutated.keys()].filter((n) => !cards.some((c) => c.name === n))
@@ -965,6 +1151,7 @@ async function main() {
   console.log(`  숨은 줄(뺌) : ${counts.hidden}`)
   if (noClass.size) console.log(`  ⚠ 유형을 정하지 못한 베이스 ${noClass.size}개: ${[...noClass].join(', ')}`)
   if (notInTrade.length) console.log(`  ⚠ 거래소 고유 목록에 없는 이름·베이스 ${notInTrade.length}개: ${notInTrade.join(', ')}`)
+  if (implicitDiff.length) console.log(`  ⚠ 기본 속성이 게임 데이터의 베이스와 다른 고유 ${implicitDiff.length}개(고유 ↔ 베이스):\n    ${implicitDiff.join('\n    ')}`)
   if (orphanMutated.length) console.log(`  ⚠ 본 목록에 없는 바알 함양 고유: ${orphanMutated.join(', ')}`)
   if (mfDiffers.length) console.log(`  함양 카드의 고정 속성이 본 목록과 다른 고유 ${mfDiffers.length}개(mf 로 따로 실음): ${mfDiffers.join(', ')}`)
   console.log(`  타락 고유 : ${u.filter((e) => e.x).length}개`)
