@@ -1,7 +1,7 @@
 // content-main.js (ISOLATED world)
 // page-bridge가 가로챈 search·fetch 이벤트를 받아 기록을 만들고 저장한다.
 import { parseSearchQuery, searchIdentity } from '../lib/searchParser.js'
-import { buildStatMap, buildStatIdIndex } from '../lib/statMap.js'
+import { buildStatMap, buildStatIdIndex, buildStatIdGroups } from '../lib/statMap.js'
 import { buildFilterMap } from '../lib/filterMap.js'
 import { buildLeagueMap } from '../lib/leagueMap.js'
 import { enFetchPath, isSafeListingId, pickItem } from '../lib/enListing.js'
@@ -21,12 +21,11 @@ import { mountPanel } from './panel/panel.js'
 import { initFuzzyPrefix } from './fuzzyPrefix.js'
 import { initPriceDefault } from './price-default.js'
 import { buildPobText } from '../lib/pobExport.js'
-import { attachTierChips, rowStatText } from './tier-chip.js'
+import { attachTierChips, rowStatId, rowTierStatId } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
 import { readLiveTypeFilters } from './typeFilterDom.js'
 import { applyLiveTypeFilters, holdWhileAmbiguous } from '../lib/liveTypeFilters.js'
 import { affixClassChoices, classFromQuery, categoryForClass } from '../lib/itemClass.js'
-import { normalizeTradeText } from '../lib/statTextNorm.js'
 import { attachAffixButtons, openAffixPopover, groupToken, groupLabel, groupRowTitles, AFFIX_CHIP_ICON } from './affix-picker.js'
 import { affixListFor, basesFor } from '../lib/affixList.js'
 import { baseImplicitsFor } from '../lib/basePicks.js'
@@ -1395,7 +1394,7 @@ let statIdIndexSize = -1
 function ensureStatIdIndex() {
   const size = Object.keys(statMap).length
   if (statIdIndex && statIdIndexSize === size) return statIdIndex
-  statIdIndex = buildStatIdIndex(statMap)
+  statIdIndex = { any: buildStatIdIndex(statMap), groups: buildStatIdGroups(statMap) }
   statIdIndexSize = size
   return statIdIndex
 }
@@ -1483,10 +1482,7 @@ function renderTierChips() {
       table,
       itemClass,
       ilvlMax,
-      statIdOf: (row) => {
-        const text = rowStatText(row)
-        return text ? index.get(normalizeTradeText(text)) || null : null
-      },
+      statIdOf: (row) => rowTierStatId(row, index),
       onAskClass: () => panel.toast('아이템 종류를 먼저 고르면 T1 수치를 넣어 드려요.'),
       onApply: (result) => {
         if (result === 'failed') panel.toast('거래소가 값을 받지 않았어요. 수치를 직접 넣어 주세요.')
@@ -1636,7 +1632,7 @@ async function openAffixesFor(group, btn) {
   const itemClass = ctx.itemClass && affixTable[ctx.itemClass] ? ctx.itemClass : null
   const { ilvlMax } = ctx
   const existingIds = groupRowTitles(group)
-    .map((title) => index.get(normalizeTradeText(rowStatText(title))))
+    .map((title) => rowStatId(title, index))
     .filter(Boolean)
   const listForClass = (cls, bases = null) => affixListFor({ table: tierTable, affixes: affixTable, itemClass: cls, statMap, ilvlMax, existingIds, bases })
   const label = groupLabel(document, group)

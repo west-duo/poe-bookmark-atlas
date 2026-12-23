@@ -9,6 +9,7 @@
 import { tiersFor } from '../lib/statTiers.js'
 import { setInputValue } from './setInputValue.js'
 import { bindPageTip } from './page-tip.js'
+import { normalizeTradeText } from '../lib/statTextNorm.js'
 
 export const CHIP_CLASS = 'ba-tier-chip'
 export const ASK_CLASS = 'ba-tier-ask'
@@ -55,6 +56,44 @@ export function rowStatText(row) {
   const out = []
   collectText(row, out)
   return out.join('').replace(/\s+/g, ' ').trim()
+}
+
+/** 접두·접미 티어 값이 그대로 통하는 갈래 — 비고정 티어를 쓴다. */
+const AFFIX_BADGES = new Set(['explicit', 'fractured', 'desecrated', 'crafted'])
+
+/**
+ * 줄의 갈래와 문구. 갈래는 배지 클래스(`mutate-type-implicit` 등)에서 읽는다 — 같은 문구가 고정·비고정에 다 있어
+ * 문구만으로는 비고정이 나온다. 배지가 없거나 모르는 이름이면 null.
+ * @param {Element} row
+ * @param {{any:Map<string,string>, groups:Map<string,Map<string,string>>}} index
+ */
+function readRow(row, index) {
+  const badge = /\bmutate-type-([a-z]+)/.exec(row.querySelector('i.mutate-type')?.className ?? '')?.[1]
+  const group = badge === 'augment' ? 'rune' : badge // 증강물은 목록의 type 이 augment, id 는 rune.* 이다
+  return { key: normalizeTradeText(rowStatText(row)), group: index.groups.has(group) ? group : null }
+}
+
+/**
+ * 줄 → 그 줄이 실제로 거는 거래소 조건 id.
+ * @param {Element} row 행 또는 행 제목
+ * @param {{any:Map<string,string>, groups:Map<string,Map<string,string>>}} index any = buildStatIdIndex, groups = buildStatIdGroups
+ * @returns {string|null}
+ */
+export function rowStatId(row, index) {
+  const { key, group } = readRow(row, index)
+  return (group ? index.groups.get(group) : index.any).get(key) ?? null
+}
+
+/**
+ * 줄 → 티어 표에서 찾을 id. 접두·접미가 아닌 줄(고정·인챈트·증강물 …)은 null — 티어가 있을 수 없는데 비고정 티어를 붙이면
+ * 나올 수 없는 값을 넣는다(2026-12-23 라이브: 몽상 반지 고정 11~23% 줄에 「T1 최소 35」).
+ * @returns {string|null}
+ */
+export function rowTierStatId(row, index) {
+  const { key, group } = readRow(row, index)
+  if (AFFIX_BADGES.has(group)) return index.groups.get('explicit')?.get(key) ?? null
+  if (group && group !== 'sanctum') return null // 성역(유물)은 자기 티어가 있다
+  return (group ? index.groups.get(group) : index.any).get(key) ?? null
 }
 
 function collectText(node, out) {
