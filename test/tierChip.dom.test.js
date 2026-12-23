@@ -6,8 +6,9 @@
 // '실제 거래소 마크업' describe 는 2026-09-04 에 라이브 페이지에서 그대로 떠온 것으로 확인한다.
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { attachTierChips, rowStatText, CHIP_CLASS, ASK_CLASS } from '../src/content/tier-chip.js'
+import { attachTierChips, rowStatText, rowStatId, rowTierStatId, CHIP_CLASS, ASK_CLASS } from '../src/content/tier-chip.js'
 import { classFromQuery } from '../src/lib/itemClass.js'
+import { buildStatIdIndex, buildStatIdGroups } from '../src/lib/statMap.js'
 import poe2Table from '../src/lib/statTiers.poe2.json'
 import baseMap from '../src/lib/pobBaseMap.json'
 
@@ -483,6 +484,31 @@ describe('실제 거래소 마크업 (2026-09-04 실측)', () => {
     expect(seen.noRow).toBe(0)
     expect(seen.chips).toBe(3)
     expect([...document.querySelectorAll('.' + CHIP_CLASS)].map((c) => c.textContent)).toEqual(['T1', 'T2', 'T3'])
+  })
+
+  // 2026-12-23 라이브 — 「원하는 베이스만」이 넣은 몽상 반지 고정 속성(11~23%) 줄에 접두 T1(최소 35)이 붙었다
+  it('줄의 갈래를 배지로 가려 접두·접미가 아닌 줄에는 칩이 붙지 않는다', () => {
+    const chaos = '카오스 피해 #% 증가'
+    const speed = '이동 속도 #% 증가'
+    const statMap = {
+      'pseudo.pseudo_increased_movement_speed': speed, 'explicit.stat_2250533757': speed,
+      'explicit.stat_1': chaos, 'implicit.stat_2': chaos, 'desecrated.stat_1': chaos, 'rune.stat_1': chaos,
+    }
+    const index = { any: buildStatIdIndex(statMap), groups: buildStatIdGroups(statMap) }
+    const row = mountReal()
+    const read = (kind, text) => {
+      row.querySelector('span').textContent = text
+      row.querySelector('i').className = 'mutate-type mutate-type-' + kind
+      return [rowStatId(row, index), rowTierStatId(row, index)]
+    }
+    expect(read('explicit', chaos)).toEqual(['explicit.stat_1', 'explicit.stat_1'])
+    expect(read('desecrated', chaos)).toEqual(['desecrated.stat_1', 'explicit.stat_1']) // 티어는 비고정 것을 쓴다
+    expect(read('augment', chaos)).toEqual(['rune.stat_1', null])
+    expect(read('explicit', speed)).toEqual(['explicit.stat_2250533757', 'explicit.stat_2250533757']) // 유사(pseudo)가 먼저 와도
+    expect(read('unknownbadge', chaos)[1]).toBe('explicit.stat_1') // 모르는 배지는 종전대로 문구로만
+    expect(read('implicit', chaos)).toEqual(['implicit.stat_2', null])
+    const seen = attachTierChips(document, { table: poe2Table, itemClass: null, statIdOf: (r) => rowTierStatId(r, index) })
+    expect([seen.chips, seen.ask]).toEqual([0, 0]) // 「부위?」도 묻지 않는다
   })
 
   it('칩을 누르면 그 행의 최소 칸에 값이 들어간다', () => {
