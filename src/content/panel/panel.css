@@ -602,7 +602,9 @@
   box-sizing: border-box;
   position: fixed; top: 42%; left: 0; right: 0; margin-inline: auto;
   width: max-content; transform: translateY(-50%);
-  z-index: 2147483450;                       /* 토스트보다 위 — 둘이 겹칠 일은 없지만 순서를 못 박는다 */
+  /* 패널·손잡이(2147483050)보다 위, 속성 목록 창(content-main.js .ba-affix-scrim 2147483090)보다 아래 — 닫을 때까지 남는 알림이라
+     창 위에 두면 고르는 동안 내내 가운데를 덮는다. 창을 닫으면 다시 보인다. 잠깐 뜨는 토스트·팝오버도 이 위로 온다. */
+  z-index: 2147483080;
   max-width: min(820px, calc(100vw - 48px));
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center;
   padding: 20px 26px; border-radius: 16px;
