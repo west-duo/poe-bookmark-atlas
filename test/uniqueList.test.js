@@ -54,6 +54,10 @@ describe('lineState — 고를 수 있는 줄', () => {
     expect(lineState(greed.f.find((l) => l.t.startsWith('방어도')), 'f')).toBe('ok')
     expect(lineState(greed.f.find((l) => l.t.startsWith('힘 요구사항')), 'f')).toBe('const')
   })
+  it('문구에 범위가 보이는데 값을 못 읽은 줄은 「모든 매물에 같은 값」이 아니다 (밤의 장막)', () => {
+    expect(lineState({ t: '막아낼 시 공격자에게 1~(180-220)의 번개 피해 반사', id: 'explicit.stat_1810011556' }, 'f')).toBe('ok')
+    expect(lineState({ t: '물리 피해 없음', id: 'explicit.stat_1509134228' }, 'f')).toBe('const')
+  })
   it('바알 함양 줄은 값이 하나여도 고른다 — 붙었는지가 곧 조건이다', () => {
     expect(lineState(greed.m.find((l) => l.t.startsWith('접근 효과 범위')), 'm')).toBe('ok')
   })
@@ -112,6 +116,12 @@ describe('uniqueMods.poe1.json — PoE1 고유 표', () => {
     expect(of('데쉬렛의 조임쇠').f[0]).toMatchObject({ k: 'r', o: 1 })
     expect(of('빼앗긴 것').f[0].p.length).toBeGreaterThan(100)
     expect(new Set(poe1.u.map((e) => e.n + '|' + e.b)).size).toBe(poe1.u.length)
+  })
+  it('고정 속성은 거의 다 고를 수 있다 — 지도 정보(획득물·희귀도·무리 규모)처럼 거래소에 조건이 없는 줄만 남는다', () => {
+    const none = poe1.u.flatMap((e) => (e.f ?? []).filter((l) => lineState(l, 'f') === 'none').map((l) => l.t))
+    expect(none.filter((t) => !/아틀라스 획득물|이 지역에서 발견하는 아이템 희귀도|^무리 규모/.test(t)).length).toBeLessThan(8)
+    const pearl = poe1.u.find((e) => e.n === '소아사의 진주').f.find((l) => l.k === 'r')
+    expect(lineState({ ...pearl.p[0], pool: true }, 'f')).not.toBe('none')
   })
   it('설명문 줄(괄호로 감싼 도움말)은 싣지 않는다', () => {
     const lines = poe1.u.flatMap((e) => [...(e.i ?? []), ...(e.f ?? [])])

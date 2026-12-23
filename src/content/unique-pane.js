@@ -362,7 +362,10 @@ export function createUniquePane(doc, { table, onChange, observe = null, game = 
     // 거래소는 감소를 「증가」 조건의 음수로 받는다(20% 감소 = -20) — 칸에 음수가 보이는 이유를 알린다
     // 매물에서 본 줄은 거래소 문구(「증가」)로 보여 문구로는 가릴 수 없다 — 값이 음수면 알린다
     // 풀의 줄은 거래소 문구 그대로라(「… #% 감소」 조건의 값은 양수) 범위가 없으면 안내하지 않는다(독립 검토 2026-09-24)
-    const negTip = valued && range && range.max <= 0 && (kind === 'o' || /감소|감폭|감속/.test(line.t)) ? '거래소는 감소를 음수로 받아요\n예) 20% 감소 → -20' : null
+    // 「증가」·「상실」인데 거래소가 반대 문구로 들고 있어 음수인 줄도 있다(약품 「플라스크 충전 소모량 증가」) — 문구에 음수가 보이면(-80) 안내하지 않는다
+    const negTip = !(valued && range && range.max <= 0) ? null
+      : kind === 'o' || /감소|감폭|감속/.test(line.t) ? '거래소는 감소를 음수로 받아요\n예) 20% 감소 → -20'
+        : !/(^|[^\d)])-\(?\d/.test(line.t) ? '이 속성은 거래소에 음수로 등록돼요\n예) 20 → -20' : null
     // 테마 숫자칸(▲▼·방향키·휠) — 비어 있으면 범위 끝값(placeholder)에서 올리고 내린다
     const num = (k) => {
       const f = numField(doc, { placeholder: valued && range ? String(range[k]) : '', label: `${line.t.replace(/\n/g, ' ')} ${k === 'min' ? '최소' : '최대'}`, min: null, step: 1, className: 'ba-uq-numf' })

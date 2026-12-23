@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import { uniqueMiscFilters } from '../src/lib/uniqueList.js'
 
-const OPTIONS = ['explicit.stat_1', 'explicit.stat_2', 'explicit.stat_3', 'explicit.stat_4']
+const OPTIONS = ['explicit.stat_4089743927|1|66', 'explicit.stat_1', 'explicit.stat_2', 'explicit.stat_3', 'explicit.stat_4']
 
 /** 거래소 한 화면 — 스토어를 공유하는 그룹들 + 그룹 추가 목록 */
 function fakePage(groups) {
@@ -283,6 +283,14 @@ describe('stat-adder — 누른 그룹에 넣기', () => {
     const r = await run('r2', 'gtoken02', ids.map((id) => ({ id })))
     expect(log.select.map((s) => s[1])).toEqual(['explicit.stat_3'])
     expect(r.skipped.map((s) => s.reason)).toEqual(['have', 'unknown', 'bad-id', 'have'])
+  })
+
+  it('선택지 번호가 둘인 조건도 넣는다 (소아사의 진주)', async () => {
+    const id = 'explicit.stat_4089743927|1|66'
+    const { log } = fakePage([{ type: 'count', token: 'gtoken08' }])
+    const r = await run('r8', 'gtoken08', [{ id }, { id }])
+    expect(log.select.map((s) => s[1])).toEqual([id])
+    expect(r.skipped.map((s) => s.reason)).toEqual(['have'])
   })
 })
 

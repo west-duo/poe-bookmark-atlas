@@ -43,7 +43,7 @@
   const ORIGIN = location.origin
   const TOKEN_RE = /^[a-z0-9]{6,40}$/
   // explicit.stat_1573130764 · pseudo.pseudo_total_life · 선택형 조건 explicit.stat_264262054|8(거래소 목록이 옵션마다 따로 준 id)
-  const ID_RE = /^[a-z]+\.[a-z0-9_]+(?:\|\d+)?$/
+  const ID_RE = /^[a-z]+\.[a-z0-9_]+(?:\|\d+){0,2}$/
   const MAX_ITEMS = 40
   // or:skill — 스킬 부여 후보(따로 개수 그룹). or:flag·or:manual — 수치 없는 속성·값 직접 입력 띠(affix-picker OWN_OR_SOURCES 와 같이 바꾼다)
   // weight — 가중 합계 그룹(값은 { weight }). 한 요청의 weight 는 모두 한 그룹으로 간다(2026-12-14)
@@ -370,7 +370,9 @@
           const g = statsOf(vm)[vm.group.id]
           return g && Array.isArray(g.filters) ? g.filters : []
         }
-        const [statId, option] = id.split('|')
+        // 선택지 번호가 둘인 조건도 있다(소아사의 진주 `…|1|66` — 부위 | 보조 젬)
+        const [statId, ...rest] = id.split('|')
+        const option = rest.length ? rest.join('|') : undefined
         const matches = (f) => f && (f.id === id || (option !== undefined && f.id === statId && String(f.value?.option) === option))
         if (filtersNow().some(matches)) { skipped.push({ id, reason: 'have' }); continue }
         vm.selectFilter({ id })

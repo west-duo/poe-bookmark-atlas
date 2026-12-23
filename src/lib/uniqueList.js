@@ -55,7 +55,7 @@ export function uniqueMiscFilters(items, result) {
 export const LINE_KINDS = ['i', 'f', 'm', 'mf']
 // 넣는 쪽(stat-adder.js ID_RE)이 받는 조건 id 모양 — 이 밖의 것은 고르게 두면 조용히 빠진다.
 // 선택형 조건은 거래소 목록이 옵션마다 `|번호` 를 붙인 id 로 준다(`explicit.stat_264262054|8` 「수은의 유산」).
-const TRADE_ID = /^[a-z]+\.[a-z0-9_]+(?:\|\d+)?$/
+const TRADE_ID = /^[a-z]+\.[a-z0-9_]+(?:\|\d+){0,2}$/
 
 /**
  * 고를 수 있는 줄인가, 아니면 왜 못 고르나.
@@ -85,9 +85,9 @@ export function lineState(line, kind) {
 /** 고를 수 있는 상태 */
 export const pickable = (state) => state === 'ok' || state === 'const' || state === 'alt' || state === 'pair'
 
-/** 값 자리가 모두 한 값인가(`50% 증가`). 값 자리가 없는 줄(「항상 명중」)도 모든 매물에 같다. */
+/** 값 자리가 모두 한 값인가(`50% 증가`). 값 자리가 없는 줄(「항상 명중」)도 모든 매물에 같다 — 문구에 범위가 보이는데 값을 못 읽은 줄은 아니다. */
 function isConstant(line) {
-  if (!Array.isArray(line.v) || !line.v.length) return true
+  if (!Array.isArray(line.v) || !line.v.length) return !/\([-+]?[\d.]+-[-+]?[\d.]+\)/.test(line.t ?? '')
   return line.v.every((slot) => Array.isArray(slot) && slot[0] === slot[1])
 }
 
