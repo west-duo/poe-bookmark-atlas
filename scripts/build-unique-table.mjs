@@ -32,6 +32,7 @@ import { implicitTexts } from './build-base-implicits.mjs'
 import { lineCondition, tradeIndexes, valuesByKey, flipped, fixedTemplatesOf } from '../src/lib/modLineMatch.js'
 import { normalizeTradeText } from '../src/lib/statTextNorm.js'
 import { DATA_LOCK, resolveLockedGameDataRoot } from './poe-game-data-lock.mjs'
+import { createRuleMatcher, decodeRules, fillFromRules } from './unique-rule-ids.mjs'
 // 테스트가 이 파일에서 가져가던 이름 — 정본은 src/lib/modLineMatch.js
 export { matchLine, valuesByKey, tradeIndexes } from '../src/lib/modLineMatch.js'
 
@@ -268,7 +269,7 @@ export function freshImplicits(card, baseBlocks) {
 export function modBlocks(mods) {
   return (mods ?? []).flatMap((m) => {
     // 「최소~최대」 짝(추가 피해)의 ~ 는 범위가 아니다
-    const pair = (m.lines ?? []).some((l) => /_minimum_/.test(l.stat ?? ''))
+    const pair = (m.lines ?? []).some((l) => /(?:^|_)minimum_/.test(l.stat ?? ''))
     return implicitTexts(m.lines ?? []).filter(Boolean)
       .map((t) => (pair ? t : t.replace(/(-?\d+(?:\.\d+)?)~(-?\d+(?:\.\d+)?)/g, '($1-$2)')).split('\n'))
   })
@@ -1225,6 +1226,21 @@ async function main() {
     const order = addOnly ? new Map(previous.map((e) => tradeNamed(e, items)).map((e, i) => [e.n + '\u0000' + e.b, i])) : null
     u.splice(0, u.length, ...(order ? [...byKey.entries()].sort((a, b) => (order.get(a[0]) ?? Infinity) - (order.get(b[0]) ?? Infinity) || 0).map((x) => x[1]) : byKey.values()))
     console.log(`새 자료가 없어 이전 표를 그대로 둔 고유 ${kept.length}개${addOnly ? '' : `: ${kept.join(' · ')}`}`)
+  }
+  // PoE1 — 문구로 못 이은 줄을 게임 데이터의 속성 규칙으로 잇는다(이전 표에서 이어 쓴 고유도 함께)
+  if (game === 'poe1') {
+    const root = join(resolveLockedGameDataRoot({ startDir: here }), game)
+    const matcher = createRuleMatcher(decodeRules(JSON.parse(readFileSync(join(root, 'stat-rules.json'), 'utf8'))), allEntries)
+    const gameUniques = new Map(JSON.parse(readFileSync(join(root, 'uniques/json/uniques.json'), 'utf8')).map((x) => [x.name.kr.trim(), x]))
+    const done = {}
+    for (const e of u) {
+      const mods = gameUniques.get(e.n.trim())?.mods?.explicits ?? []
+      // 표 형식 문구가 먼저 — modBlocks 는 최솟값이 0 인 줄(평형의 분광기 「0~3」)을 버리므로 원문도 함께 준다
+      const report = fillFromRules(e, matcher, [...modBlocks(mods).map((b) => b.join('\n')), ...mods.flatMap((m) => m.lines.map((l) => l.text?.kr).filter(Boolean))])
+      for (const [k, list] of Object.entries(report)) (done[k] ??= []).push(...list.map((t) => `${e.n}: ${t.replace(/\n/g, ' / ')}`))
+    }
+    console.log(`게임 규칙으로 이음: 한 줄 ${done.one.length} · 갈라진 줄 ${done.joined.length} · 목록에서 하나 ${done.pool.length} · 깨진 문구 ${done.lock.length} · 영문 ${done.korean.length} · 겹친 스킬 줄 뺌 ${done.dropped.length} · 바로잡음 ${done.fixed.length} → scripts/.cache/unique-rule-ids.txt`)
+    writeFileSync(join(CACHE, 'unique-rule-ids.txt'), Object.entries(done).map(([k, list]) => `== ${k}\n${list.join('\n')}`).join('\n') + '\n', 'utf8')
   }
   // 기본 속성이 게임 데이터의 베이스와 다른 고유 — 목록이 낡았거나 고유가 따로 가진 것이라 사람이 본다
   const idsOf = (lines) => new Set(lines.filter((l) => !l.t.startsWith(GRANTED)).map((l) => l.id ?? l.alt?.join('+') ?? l.t))
