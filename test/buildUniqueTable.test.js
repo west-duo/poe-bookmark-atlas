@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { htmlLines, valuesByKey, matchLine, linesOf, preferPlainIds, applyObserved, parseUniquePage, chargeRows, pageVariants } from '../scripts/build-unique-table.mjs'
+import { htmlLines, valuesByKey, matchLine, linesOf, preferPlainIds, applyObserved, parseUniquePage, chargeRows, pageVariants, ascendingRanges, fixCard, freshImplicits, baseImplicitBlocks, uniqueLines, skillLine } from '../scripts/build-unique-table.mjs'
 import { fixedTemplatesOf } from '../src/lib/modLineMatch.js'
 
 // 문구는 poe2db 저장 HTML·거래소 목록의 실제 표기(2026-09-23). 틀려도 조용한 판정이라 대표 줄만 고정한다.
@@ -127,5 +127,51 @@ describe('matchLine — 숫자가 박힌 거래소 조건', () => {
   it('글자가 다르면 잇지 않는다 — 앞말이 붙은 다른 조건과 섞지 않는다', () => {
     expect(matchLine('고유 적 명중 시 영혼 1개 포식, 0.5초마다 최대 1번 포식', index, null, false, opts).ids).toEqual([])
     expect(matchLine('최근 4초 이내 스킬이 투사체 2개 추가 발사', index, null, false, opts).ids).toEqual([])
+  })
+})
+
+describe('PoE2 1.0 목록과 매물의 차이 메우기 (2026-12-23 매물 확인)', () => {
+  it('여는 괄호를 잃은 키워드는 한글만 남긴다', () => {
+    expect(htmlLines('방패를 올린 동안 명중을 <span>Block</span>막아낼] 시 방어 상승 획득')).toEqual(['방패를 올린 동안 명중을 막아낼 시 방어 상승 획득'])
+    expect(htmlLines('[3 Random Socket Modifiers]')).toEqual(['[3 Random Socket Modifiers]'])
+  })
+  it('뒤집힌 범위만 작은 수부터로', () => {
+    expect(ascendingRanges('효과 (50-40)% 감소')).toBe('효과 (40-50)% 감소')
+    expect(ascendingRanges('피해량 (-10--5)%')).toBe('피해량 (-10--5)%')
+    expect(ascendingRanges('피해 (20-31)~(32-49) 추가')).toBe('피해 (20-31)~(32-49) 추가')
+  })
+  it('믿음의 분광기는 자리표시로 되돌리고, 다른 고유의 같은 문구는 두고, 매물에 없는 줄은 뺀다', () => {
+    expect(fixCard('믿음의 분광기', [['모든 스킬 레벨 +(1-3)']])).toEqual([['모든 Specific Skill 스킬 레벨 +(1-3)']])
+    expect(fixCard('다른 고유', [['모든 스킬 레벨 +(1-3)']])).toEqual([['모든 스킬 레벨 +(1-3)']])
+    expect(fixCard('시신걸음', [['힘 +(5-10)'], ['스킬 부여: 부패']])).toEqual([['힘 +(5-10)']])
+  })
+  it('같은 문구의 낡은 값만 베이스 값으로 — 서판 사용 횟수와 다른 줄은 둔다', () => {
+    const base = [['플라스크로 회복하는 생명력 (30-40)% 증가']]
+    expect(freshImplicits([['호신부 슬롯 (1-3)개 보유'], ['플라스크로 회복하는 생명력 (20-30)% 증가']], base))
+      .toEqual([['호신부 슬롯 (1-3)개 보유'], ['플라스크로 회복하는 생명력 (30-40)% 증가']])
+    expect(freshImplicits([['지도에 방사능 노출 추가, 잔여 사용 횟수 1회']], [['지도에 방사능 노출 추가, 잔여 사용 횟수 10회']]))
+      .toEqual([['지도에 방사능 노출 추가, 잔여 사용 횟수 1회']])
+  })
+  it('이름이 같고 속성이 다른 베이스는 고르지 않는다', () => {
+    const b = (kr, text) => ({ name: { kr }, implicits: [{ lines: [{ text: { kr: text } }] }] })
+    const map = baseImplicitBlocks([b('쌍보석 반지', '화염 저항 +12~16%'), b('쌍보석 반지', '냉기 저항 +12~16%'), b('분광 반지', '모든 원소 저항 +7~10%')])
+    expect(map.has('쌍보석 반지')).toBe(false)
+    expect(map.get('분광 반지')).toEqual([['모든 원소 저항 +(7-10)%']])
+  })
+  it('「감속 효력」의 감속은 이름이라 뒤집지 않고, 값에 붙은 감속만 뒤집는다', () => {
+    const index = new Map([['디버프의 감속 효력 #% 증가', ['explicit.stat_924253255']], ['저주 활성화 속도 #% 가속', ['explicit.x']]])
+    expect(matchLine('디버프의 감속 효력 (10-20)% 감소', index, null)).toMatchObject({ ids: ['explicit.stat_924253255'], flip: true })
+    expect(matchLine('저주 활성화 속도 (10-20)% 감속', index, null)).toMatchObject({ ids: ['explicit.x'], flip: true })
+  })
+  it('거래소가 다른 이름으로 부르는 스킬과 이름이 같은 조건 둘', () => {
+    const index = new Map([['스킬 부여: #레벨 생명력 잔류물', ['skill.life_remnants']], ['스킬 부여: #레벨 부패', ['skill.a', 'skill.b']]])
+    expect(skillLine('스킬 부여: 레벨 10 생명 잔류물', index)).toEqual({ t: '스킬 부여: 레벨 10 생명 잔류물', id: 'skill.life_remnants', v: [[10, 10]] })
+    expect(skillLine('스킬 부여: 레벨 13 부패', index)).toEqual({ t: '스킬 부여: 레벨 13 부패', alt: ['skill.a', 'skill.b'] })
+    expect(skillLine('스킬 부여: 방패 들기', index)).toBeNull()
+  })
+  it('스킬 부여 중복만 하나로', () => {
+    const t = (s) => ({ t: s })
+    expect(uniqueLines([t('스킬 부여: 레벨 13 부패'), t('스킬 부여: 레벨 13 부패'), t('스킬 부여: 부패'), t('힘 +5'), t('힘 +5')]).map((l) => l.t))
+      .toEqual(['스킬 부여: 레벨 13 부패', '힘 +5', '힘 +5'])
   })
 })
