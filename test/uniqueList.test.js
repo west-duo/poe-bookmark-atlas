@@ -104,6 +104,15 @@ describe('uniqueMods.poe1.json — PoE1 고유 표', () => {
     expect(hh.f.map((l) => l.id)).toContain('explicit.stat_2913235441') // 희귀 몬스터 속성 획득
     expect(findUniques(poe1, '헤드헌터', 'Ring').map((e) => e.n)).toContain('헤드헌터')
   })
+  it('목록이 싣지 않던 고유도 이름으로 찾고, 자료가 매물뿐인 줄은 「매물에서 본 속성」으로 가른다', () => {
+    const of = (n) => poe1.u.find((e) => e.n === n)
+    for (const n of ['타뷸라 라사', '빼앗긴 것', '데쉬렛의 조임쇠', '검은 엄지']) expect(findUniques(poe1, n, 'Ring').map((e) => e.n)).toContain(n)
+    expect(of('타뷸라 라사').f).toBeUndefined()
+    expect(of('반신의 손길').f.map((l) => l.id)).toEqual(['explicit.stat_681332047', 'explicit.stat_2891184298'])
+    expect(of('데쉬렛의 조임쇠').f[0]).toMatchObject({ k: 'r', o: 1 })
+    expect(of('빼앗긴 것').f[0].p.length).toBeGreaterThan(100)
+    expect(new Set(poe1.u.map((e) => e.n + '|' + e.b)).size).toBe(poe1.u.length)
+  })
   it('설명문 줄(괄호로 감싼 도움말)은 싣지 않는다', () => {
     const lines = poe1.u.flatMap((e) => [...(e.i ?? []), ...(e.f ?? [])])
     expect(lines.filter((l) => /^\(.*\)$/s.test(l.t) && !/\d/.test(l.t.slice(1, 3)))).toEqual([])

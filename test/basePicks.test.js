@@ -60,6 +60,10 @@ describe('고정 속성 표 만들기', () => {
     expect(implicitTexts([line('attack_minimum_added_physical_damage', '1', '공격 시 물리 피해 1~4 추가'), line('attack_maximum_added_physical_damage', '4')]))
       .toEqual(['공격 시 물리 피해 1~4 추가'])
     expect(implicitTexts([line('base_number_of_spectres_allowed', '0', '망령 최대치 0')])).toEqual([])
+    // 분당 값이 「1초마다」 문장에 그대로 든 것(PoE1)만 나눈다 — PoE2 문장은 이미 나눈 값이다
+    expect(implicitTexts([line('base_life_regeneration_rate_per_minute', '120~240', '1초마다 생명력 120~240 재생')])).toEqual(['1초마다 생명력 2~4 재생'])
+    expect(implicitTexts([line('life_regeneration_rate_per_minute_%', '84~120', '1초마다 생명력의 84~120% 재생')])).toEqual(['1초마다 생명력의 1.4~2% 재생'])
+    expect(implicitTexts([line('base_life_regeneration_rate_per_minute', '120~240', '1초마다 생명력 2~4 재생')])).toEqual(['1초마다 생명력 2~4 재생'])
   })
 
   it('범위와 추가 피해를 가르고, 두 문구에 붙으면 고르지 않는다', () => {

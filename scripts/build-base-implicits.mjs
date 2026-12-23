@@ -30,6 +30,8 @@ const DAMAGE_KR = { physical: '물리', fire: '화염', cold: '냉기', lightnin
 
 /**
  * 한 고정 속성 모드의 줄들 → 문장 목록. 문장이 없고 이을 수도 없는 줄은 null.
+ * PoE1 은 분당 값(`…_per_minute`)을 나누지 않고 「1초마다」 문장에 넣어 둔다(산호 목걸이 「1초마다 생명력 120~240 재생」 = 실제 2~4) — 60 으로 나눈다.
+ * PoE2 문장은 이미 나눈 값이라 문장에 원래 값이 없다.
  * 값이 0인 줄은 아이템에 나오지 않는다(산 송장 살점 부적의 「망령 최대치 0」) — 조건으로 쓰면 아무것도 못 찾으므로 버린다.
  * @param {Array<{stat:string, value?:string, text?:{kr?:string}|null}>} lines
  * @returns {Array<string|null>}
@@ -39,7 +41,11 @@ export function implicitTexts(lines) {
   const isMaxOf = (min, max) => !!max && /_minimum_/.test(min?.stat ?? '') && max.stat === min.stat.replace('minimum', 'maximum')
   for (let i = 0; i < lines.length; i++) {
     if (String(lines[i].value) === '0') continue
-    const kr = lines[i].text?.kr
+    let kr = lines[i].text?.kr
+    const value = String(lines[i].value ?? '')
+    if (kr && value && /_per_minute(?:_%)?$/.test(lines[i].stat ?? '') && kr.includes(value)) {
+      kr = kr.replace(value, value.replace(/\d+(?:\.\d+)?/g, (n) => String(Math.round((Number(n) / 60) * 100) / 100)))
+    }
     if (kr) {
       out.push(kr)
       if (isMaxOf(lines[i], lines[i + 1]) && !lines[i + 1].text?.kr) i++ // PoE2 는 앞줄 문장에 최대까지 들어 있다
