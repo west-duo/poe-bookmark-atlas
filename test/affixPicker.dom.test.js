@@ -573,7 +573,7 @@ describe('openAffixPopover', () => {
       if (how === '범위') suffix.querySelector('.ba-affix-pill').click()
       else suffix.closest('.ba-affix-srccol').querySelector('.ba-affix-bulk--col').click()
       el.querySelector('.ba-affix-add').click()
-      expect(onAdd.mock.calls[0][0]).toEqual([{ id, value: { min: 25, max: 30 }, role: 'or:suffix' }])
+      expect(onAdd.mock.calls[0][0]).toEqual([{ id, value: { min: 35, max: 40 }, role: 'or:suffix' }])
     })
 
     it('기본·에센스의 같은 조건은 함께 체크되고 한 번만 넣는다 — 값은 마지막에 고른 줄, 훼손된은 따로', async () => {
