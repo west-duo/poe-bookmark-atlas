@@ -11,7 +11,7 @@ import { groupByCategory } from '../lib/affixCategory.js'
 import { bindPageTip, hidePageTip } from './page-tip.js'
 import { buildTypeDoll } from './affix-type-doll.js'
 import { createUniquePane } from './unique-pane.js'
-import { createAffixBand, el, numField, numText, betaChip } from './affix-picker-dom.js'
+import { createAffixBand, el, numField, numText } from './affix-picker-dom.js'
 import { mutationWords } from '../lib/mutationWords.js'
 import { uniqueMiscFilters } from '../lib/uniqueList.js'
 import { MULTI_TIP, MULTI_HINT_HTML } from './multiHint.js'
@@ -398,7 +398,6 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
 
   // ── 가중 합계 줄 — 「가중 합계」를 켜면 체크한 속성을 거래소 「가중 합계」 그룹 하나에 넣는다(사용자 요청 2026-12-14) ──
   // 속성마다 가중치(비우면 1)를 곱해 더한 합이 「합계 최소」 이상인 아이템을 찾는다. 필수·후보·티어 값은 쓰지 않는다.
-  const BETA_TIP = '────────\n베타 기능이에요 — 결과가 이상하면 거래소의 「가중 합계」 그룹을 확인하고 알려 주세요'
   let weightOn = false
   let weightMin = ''
   const weights = new Map() // 선택 키 → 가중치 칸 글자
@@ -408,9 +407,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   weightRow.setAttribute('aria-label', '가중 합계')
   weightRow.hidden = true
   const weightLabel = el(doc, 'span', 'ba-affix-wsum-label', '가중 합계')
-  // 베타 — 실제 거래소에서 가중 합계 그룹이 바르게 채워지는지 아직 충분히 확인하지 못했다(검증 원장 #168, 사용자 결정 2026-12-15)
-  weightLabel.appendChild(betaChip(doc))
-  weightLabel.dataset.tip = '체크한 속성마다 「수치 × 가중치」를 더해, 그 합이 합계 최소 이상인 아이템을 찾아요\n가중치를 비우면 1 · 음수면 감점이에요\n예) 화염·냉기·번개 저항 각 1, 합계 최소 100 → 세 저항 합이 100 이상\n예) 생명력 1 · 에너지 보호막 0.5 → 생존력을 한 점수로\n' + BETA_TIP
+  weightLabel.dataset.tip = '체크한 속성마다 「수치 × 가중치」를 더해, 그 합이 합계 최소 이상인 아이템을 찾아요\n가중치를 비우면 1 · 음수면 감점이에요\n예) 화염·냉기·번개 저항 각 1, 합계 최소 100 → 세 저항 합이 100 이상\n예) 생명력 1 · 에너지 보호막 0.5 → 생존력을 한 점수로'
   bindPageTip(weightLabel, { placement: 'below' })
   const weightList = el(doc, 'span', 'ba-affix-wsum-list')
   const weightEmpty = el(doc, 'span', 'ba-affix-wsum-empty', '합칠 속성을 체크하세요')
@@ -460,9 +457,7 @@ export function openAffixPopover({ anchor, title, subtitle, list, classes = [], 
   const weightBtn = el(doc, 'button', 'ba-affix-wsum-toggle', '가중 합계')
   weightBtn.type = 'button'
   weightBtn.setAttribute('aria-pressed', 'false')
-  weightBtn.appendChild(betaChip(doc))
-  weightBtn.setAttribute('aria-label', '가중 합계 (베타)')
-  weightBtn.dataset.tip = '켜면 체크한 속성을 거래소 「가중 합계」 그룹 하나로 넣어요\n속성마다 가중치를 정하고, 합이 최소 이상인 아이템을 찾아요\n' + BETA_TIP
+  weightBtn.dataset.tip = '켜면 체크한 속성을 거래소 「가중 합계」 그룹 하나로 넣어요\n속성마다 가중치를 정하고, 합이 최소 이상인 아이템을 찾아요'
   bindPageTip(weightBtn, { placement: 'above' })
   weightBtn.addEventListener('click', () => {
     weightOn = !weightOn
