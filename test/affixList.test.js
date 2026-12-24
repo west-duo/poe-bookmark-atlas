@@ -9,7 +9,7 @@ it('동전의 징표 스킬 효과는 같은 검색 조건이어도 접두와 �
   const id = 'explicit.stat_712554801'
   const list = affixListFor({ table: realTable, affixes: realAffixes, itemClass: 'AssassinCoin', statMap: { [id]: '플레이어의 징표 스킬의 효과 #% 증가' } })
   expect(affixFilterValue(list.prefix[0], 0)).toEqual({ min: 15, max: 35 })
-  expect(affixFilterValue(list.suffix[0], 0)).toEqual({ min: 25, max: 30 })
+  expect(affixFilterValue(list.suffix[0], 0)).toEqual({ min: 35, max: 40 })
 })
 
 const table = {
