@@ -7,6 +7,15 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## 데이터 — poe-game-data v2026.12.17.1 → v2026.12.24 (2026-12-24, POE2 1.0.1 · 미배포)
+
+- lock: tag·commit `e04e322`·snapshot · manifestSha256 `f3825f6d` → `1a1f298f`. POE2 1.0.1.1.2(1.0.1) · POE1 3.30.0.9.2 그대로. 새 품목 36 · 사라진 품목 0.
+- `pobBaseMap.json`: 개명 재킷(룬숙련 고통 재킷 `Runemastered Torment Jacket` → 룬숙련 청산인 재킷 `Runemastered Reckoner Jacket`) · 한국어만 바뀐 셋(`Sanguar Resin`·`Thread`·`Oil` → 혈귀 수지·실낱·성유) ·
+  새 룬벼림·룬숙련 장비와 새 재화. poe1 맵 변화 0.
+- `statTiers.poe2`·`statAffixes.poe2`: 1.0.1 수치 변경(목걸이·프로스페로의 동전·셉터 등). `baseImplicits.poe2`: 새 목걸이 둘(풍부한 진홍색 목걸이·풍부한 혈석 목걸이). poe1 변화 0.
+- 시험 기대값 둘을 새 수치로 고쳤다 — 동전 접미 「징표 스킬의 효과」 맨 위 티어가 25~30 → 35~40(`AssassinCoinCalledShots1`).
+- 확인: npm test 1,261/1,261(develop #194 병합 뒤) · npm run build. 라이브 거래소에서는 보지 않았다.
+
 ## 즉시 구입 화폐 기본값 수정 · 가중 합계 베타 떼기 (2026-12-24, 사용자 요청)
 
 - **원인(실측)**: 거래소는 새 검색 화면에도 필터를 그리는 순간 빈 조건을 담은 `H4sI…` 를 주소에 **항상** 붙인다(`/trade2` 도 같다). 조건을 바꿀 때마다 주소도 따라 바뀐다. 지금 주소로 새 화면을 가르던 판정이 그 순간보다 늦으면 저장된 검색으로 봤다.
