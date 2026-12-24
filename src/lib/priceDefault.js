@@ -10,6 +10,8 @@
 // 표시 글자는 그 호스트의 언어로 거래소가 그린다 — 여기 라벨은 설정 화면에서만 쓴다.
 // PoE1 은 기본이 카오스 기준이라 옵션 체계가 다르다 — 이 설정은 PoE2 에서만 쓴다.
 
+import { decodeSelfContainedId } from './tradeSearch.js'
+
 export const PRICE_DEFAULT_KEY = 'uiPriceCurrency'
 
 /** 설정 화면의 선택지. id null = 거래소 기본 그대로(우리가 손대지 않는다). */
@@ -27,18 +29,44 @@ export function normalizePriceDefault(v) {
   return typeof v === 'string' && ALLOWED.has(v) ? v : null
 }
 
+/** 거래소 주소를 경로 조각과 `?q=` 여부로. 주소가 아니면 null. */
+function searchParts(href) {
+  try {
+    const u = new URL(String(href))
+    return { parts: u.pathname.split('/').filter(Boolean), hasQ: u.searchParams.has('q') }
+  } catch (_) { return null }
+}
+
 /**
- * 아무 조건도 열지 않은 **새 검색 화면**인가 — `/trade2/search/poe2/<리그>` 까지만 있고 검색 id·`?q=` 가 없다.
- * 저장된 검색(북마크·히스토리·공유 주소)은 그 검색의 결과가 이미 화면에 있어, 화폐 칸만 바꾸면 보이는 결과와
- * 조건이 어긋난다. 그래서 새 화면에서만 기본값을 넣는다.
+ * 검색을 담아 연 주소인가 — 북마크·히스토리·공유 주소(검색 id) 또는 `?q=`.
+ * 그 검색의 결과가 화면에 나오므로, 화폐 칸만 바꾸면 보이는 결과와 조건이 어긋난다.
+ */
+export function isOpenedSearch(href) {
+  const p = searchParts(href)
+  return !!p && p.parts[1] === 'search' && (p.hasQ || p.parts.length > 4)
+}
+
+/**
+ * 아무 조건도 담지 않은 **새 검색 화면**의 주소인가 — `/trade2` · `/trade2/search` · `/trade2/search/poe2/<리그>`.
+ * ⚠ 지금 주소가 아니라 **페이지를 열 때의 주소**를 넘길 것 — 거래소가 새 화면에도 곧바로 `H4sI…` 를 붙인다.
  */
 export function isFreshSearchPage(href, game) {
   if (game !== 'poe2') return false
-  let u
-  try { u = new URL(String(href)) } catch (_) { return false }
-  if (u.searchParams.has('q')) return false
-  const parts = u.pathname.split('/').filter(Boolean)
-  // ['trade2','search','poe2'] 또는 ['trade2','search','poe2','<리그>']
-  if (parts[0] !== 'trade2' || parts[1] !== 'search' || parts[2] !== 'poe2') return false
-  return parts.length <= 4
+  const p = searchParts(href)
+  if (!p || p.hasQ || p.parts[0] !== 'trade2' || p.parts.length > 4) return false
+  if (p.parts.length > 1 && p.parts[1] !== 'search') return false
+  return p.parts.length <= 2 || p.parts[2] === 'poe2'
+}
+
+/**
+ * 거래소가 새 화면에 붙이는 **빈 조건** 주소인가 — `/trade2/search/poe2/<리그>/H4sI…` 를 풀어 조건이 하나도 없는지 본다.
+ * 저장된 빈 검색과 글자가 같으므로, 이미 열려 있던 페이지에서 화면만 옮겨 왔을 때에만 쓴다.
+ */
+export async function isBlankSearchPage(href) {
+  const p = searchParts(href)
+  if (!p || p.hasQ || p.parts[0] !== 'trade2' || p.parts[1] !== 'search' || p.parts[2] !== 'poe2' || p.parts.length !== 5) return false
+  const q = await decodeSelfContainedId(p.parts[4])
+  if (!q || typeof q !== 'object') return false
+  return Object.entries(q).every(([k, v]) => k === 'status' ||
+    (k === 'stats' && Array.isArray(v) && v.every((g) => Array.isArray(g?.filters) && g.filters.length === 0)))
 }
