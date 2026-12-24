@@ -33,13 +33,16 @@ try {
     // page-bridge 만 살아 로그를 남김). 개발 중 재빌드로 해시가 바뀐 게 원인이었지만, 원인이
     // 무엇이든 결과가 '빈 공간'이면 안 된다.
     // 되돌려도 손해가 없다 — 패널이 늦게라도 뜨면 applyPagePush 가 다시 여백을 건다.
-    setTimeout(() => {
+    // ⚠ 10초는 **화면이 다 뜬 뒤(load)부터** 센다. 여는 순간부터 세면 화면이 10초 넘게 걸릴 때 멀쩡한 패널보다
+    //   먼저 울려, 여백이 사라졌다 돌아오고 확장 오류 목록에 거짓 경고가 남는다(제보 2026-12-24, load 14초 실측).
+    const giveUp = () => {
       if (document.getElementById('ba-panel-host')) return
       el.style.removeProperty('margin-left')
       el.style.removeProperty('margin-right')
       delete el.dataset.baPreload
       console.warn('[BA] 패널이 뜨지 않아 예약해 둔 여백을 되돌립니다. 확장 프로그램을 새로고침한 뒤 페이지를 새로고침해 주세요.')
-    }, 10000)
+    }
+    window.addEventListener('load', () => setTimeout(giveUp, 10000), { once: true })
   }
 } catch (_) {
   // localStorage 가 막힌 환경(쿠키 차단 등)에서는 조용히 포기한다 — 패널 동작 자체엔 영향이 없다.
