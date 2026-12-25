@@ -1864,7 +1864,7 @@ async function runPageSet(set, bar) {
  * @returns {Promise<{ url: string, league: string }>}
  */
 async function settleSearchUrl(page, rec) {
-  const keep = { url: location.href, league: leagueFromUrl() }
+  const keep = { url: rec.url, league: rec.league }
   if (!page) return keep
   const hereId = searchHashFromUrl(keep.url, game)
   if (!hereId || hereId === rec.queryId) return keep
@@ -1922,6 +1922,7 @@ async function recordSearch(p) {
 // 리스너를 async 로 두면 내부에서 던진 순간 unhandled rejection 이 된다(확장 리로드 시 addHistory·
 // markUsedByUrl 이 chrome.storage 로 던진다). 본문을 함수로 빼고 guard 로 감싼다.
 window.addEventListener('message', (e) => guard(handleBridgeMessage(e)))
+window.postMessage({ __baSource: 'ba-content', kind: 'bridge-ready' }, location.origin) // 이보다 먼저 끝난 검색을 넘겨받는다(page-bridge.js)
 async function handleBridgeMessage(e) {
   if (e.origin !== location.origin) return
   const d = e.data
@@ -1954,14 +1955,16 @@ async function handleBridgeMessage(e) {
     // 다행히 GET 응답 본문에 query 가 그대로 들어 있다({id, query}) → 그걸 폴백으로 쓴다.
     // 주소·리그는 지금 주소의 것을 쓰되, 지금 주소가 **다른 검색임이 확인되면** 응답 id·API 경로로 만든다(settleSearchUrl).
     const page = searchPageFromApi(d.url, d.data && d.data.id, game, location.origin)
-    const current = { queryId: (d.data && d.data.id) || null, query: d.query || (d.data && d.data.query) || null, league: leagueFromUrl(), url: location.href, done: false }
+    // 뒤늦게 넘겨받은 검색이면 그 응답이 온 때의 주소(d.pageUrl)를 쓴다 — 그 사이 리그를 바꿨을 수 있다(page-bridge.js).
+    const here = String(d.pageUrl || '').startsWith(location.origin + '/') ? d.pageUrl : location.href
+    const current = { queryId: (d.data && d.data.id) || null, query: d.query || (d.data && d.data.query) || null, league: leagueFromPath(new URL(here).pathname, game) || 'Standard', url: here, done: false }
     current.rateLeague = resultLeague = page ? page.league : current.league
     current.urlReady = settleSearchUrl(page, current).then((r) => { current.url = r.url; current.league = r.league; lastQueryLeague = r.league })
     pending = current
     lastQuery = d.query; lastQueryLeague = pending.league // 전환 버튼용 최근 query 보관
     LOG('pending 설정:', { queryId: pending.queryId, league: pending.league })
-    await current.urlReady
-    await recordSearch(current) // 결과가 0건이어도 이 검색이 히스토리에 남게 한다(저장 버튼이 집는 대상)
+    current.recorded = current.urlReady.then(() => recordSearch(current)) // 결과가 0건이어도 이 검색이 히스토리에 남게 한다(저장 버튼이 집는 대상)
+    await current.recorded
     return
   }
 
@@ -1971,7 +1974,8 @@ async function handleBridgeMessage(e) {
     // cur.queryId 가 없으면(실패한 검색) 화면에 남은 이전 결과의 fetch 다 — 이 검색의 결과로 엮지 않는다
     if (qid && qid !== cur.queryId) { LOG('fetch qid 불일치, 스킵', qid, cur.queryId); return }
     cur.done = true
-    await Promise.all([ensureStatMap(), ensureFilterMap(), ensureItemMap(), cur.urlReady])
+    // 리그 목록도 기다린다 — 넘겨받은 첫 검색은 이보다 먼저 올 수 있고, 그러면 한글 리그명으로 환율을 물어 실패한다.
+    await Promise.all([ensureStatMap(), ensureFilterMap(), ensureItemMap(), ensureLeagueMap(), cur.urlReady])
 
     const results = (d.data && d.data.result) || []
     const listings = results
@@ -2013,6 +2017,9 @@ async function handleBridgeMessage(e) {
         '| 환산 못 함', snapshot ? snapshot.dropped : '(스냅샷 없음)', '| 화폐', curNames ? Object.keys(curNames).length : 0, '종')
     } catch (err) { LOG('환율/스냅샷 오류', String(err)) }
 
+    // 선기록과 겹치면 안 된다 — 둘 다 「읽고 → 고쳐 → 쓰기」라 늦게 쓴 선기록이 시세를 지운다.
+    // 모아 둔 검색·결과를 한꺼번에 넘겨받으면 둘이 바짝 붙는다. 선기록의 실패는 그쪽에서 알린다.
+    await cur.recorded.catch(() => {})
     const parsed = parseSearchQuery(cur.query, statMap, filterMap, itemMap)
     const key = dedupeKey(cur.query, cur.league)
     // 저장된 북마크를 열어 결과가 실제로 뜨면(만료 안 됨) lastUsedAt·스냅샷·아이콘 갱신 +
