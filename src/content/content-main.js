@@ -181,6 +181,9 @@ const dedupeKey = (query, league) => game + '|' + (league || '') + '|' + searchI
 const pobItems = new Map() // result.id → item. 스크롤 페이지네이션 fetch 누적, 새 검색 시 초기화
 const pobPrices = new Map() // result.id → listing.price({amount, currency}) — 엑잘 환산 칩용
 const pobSellers = new Map() // result.id → listing.account.name — 찜한 매물 표시용
+// 화면에 뜬 결과의 리그 — **검색 요청 경로**에서 읽는다. 지금 주소로 정하면 응답을 기다리는 사이 리그를 바꿨을 때 틀린다.
+let resultLeague = null
+let lastRatesLeague = null // lastRates 가 어느 리그 것인가 — resultLeague 와 다르면 칩에 쓰지 않는다
 let lastRates = null // BE 원본 응답({exchange_rates, items}) — 검색마다 스냅샷 fetch에서 갱신. items엔 큐레이션 4종 밖 60여 화폐(쥬얼러·색채 등) 시세
 let pobMaps = null // { baseMap } — 클릭 시 1회 lazy 로드. 번역 맵 3종은 2026-08-23 에 뺐다(아래 ensurePobMaps 주석)
 
@@ -1203,7 +1206,9 @@ function renderChipContent(chip, host) {
 const MIN_DIVINE_CHIP = 0.5
 
 function injectExrChip(row, id) {
-  if (!lastRates) return false
+  // 리그를 바꾸면 페이지는 그대로라 직전 리그 환율이 남아 있다. 한 번 그린 칩은 다시 계산하지 않으므로, 새 리그 환율이
+  // 오기 전에 그리면 틀린 값이 굳는다(제보 2026-12-25: 5 카오스가 68 대신 스탠다드 값 15 로 보였다).
+  if (!lastRates || lastRatesLeague !== resultLeague) return false
   const existing = row.querySelector('.ba-exr-chip')
   if (existing) {
     // 아이콘보다 칩이 먼저 주입돼 텍스트 폴백으로 굳는 문제 — 아이콘 도착 후 패스에서 업그레이드
@@ -1950,6 +1955,7 @@ async function handleBridgeMessage(e) {
     // 주소·리그는 지금 주소의 것을 쓰되, 지금 주소가 **다른 검색임이 확인되면** 응답 id·API 경로로 만든다(settleSearchUrl).
     const page = searchPageFromApi(d.url, d.data && d.data.id, game, location.origin)
     const current = { queryId: (d.data && d.data.id) || null, query: d.query || (d.data && d.data.query) || null, league: leagueFromUrl(), url: location.href, done: false }
+    current.rateLeague = resultLeague = page ? page.league : current.league
     current.urlReady = settleSearchUrl(page, current).then((r) => { current.url = r.url; current.league = r.league; lastQueryLeague = r.league })
     pending = current
     lastQuery = d.query; lastQueryLeague = pending.league // 전환 버튼용 최근 query 보관
@@ -1962,7 +1968,8 @@ async function handleBridgeMessage(e) {
   if (d.kind === 'fetch' && pending && !pending.done) {
     const cur = pending // 이 아래 await 동안 다음 검색이 pending 을 바꿀 수 있다 — 이 검색만 쓴다
     const qid = queryIdFromUrl(d.url)
-    if (cur.queryId && qid && qid !== cur.queryId) { LOG('fetch qid 불일치, 스킵', qid, cur.queryId); return }
+    // cur.queryId 가 없으면(실패한 검색) 화면에 남은 이전 결과의 fetch 다 — 이 검색의 결과로 엮지 않는다
+    if (qid && qid !== cur.queryId) { LOG('fetch qid 불일치, 스킵', qid, cur.queryId); return }
     cur.done = true
     await Promise.all([ensureStatMap(), ensureFilterMap(), ensureItemMap(), cur.urlReady])
 
@@ -1977,14 +1984,18 @@ async function handleBridgeMessage(e) {
     let snapshot = null
     try {
       // BE는 EN 리그 id(예: Mirage)를 요구 — poe1 URL은 KR 표시명(허상)이라 leagueMap으로 역변환(못 찾으면 그대로)
-      const leagueId = Object.keys(leagueMap).find((id) => leagueMap[id] === cur.league) || cur.league
+      const leagueId = Object.keys(leagueMap).find((id) => leagueMap[id] === cur.rateLeague) || cur.rateLeague
       // 화폐 한글명 맵을 **기다린다** — items 맵 환산(연금술·제왕·바알 등 수십 종)이 이 이름에 걸려 있다.
       // 환율과 병렬로 받아 추가 지연이 없다(둘 다 첫 fetch 시점에 시작된다).
       const [rr] = await Promise.all([
         send({ type: 'fetchRates', game, league: leagueId }),
         ensureCurrencyStatic().catch(() => {}), // 실패해도 큐레이션 화폐로는 환산된다 — 막지 않는다
       ])
-      if (rr && rr.ok && rr.data && rr.data.exchange_rates) { lastRates = rr.data; injectPobButtons() } // 환율 도착 즉시 엑잘 칩 패스
+      // 늦게 온 직전 리그 환율이 지금 리그 것을 덮지 않게, 지금 검색의 리그일 때만 둔다
+      if (rr && rr.ok && rr.data && rr.data.exchange_rates && cur.rateLeague === resultLeague) {
+        lastRates = rr.data; lastRatesLeague = cur.rateLeague
+        injectPobButtons() // 환율 도착 즉시 엑잘 칩 패스
+      }
       const rateData = rr && rr.ok ? rr.data : null
       const base = baseCurrencyOf(game)
       // 결과 행의 환산 칩과 **같은 환산기**를 쓴다. 여기서 다시 구현하면 한 앱이 같은 가격에 두 답을 낸다.
