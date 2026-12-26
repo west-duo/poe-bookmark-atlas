@@ -40,14 +40,15 @@ export function radiusLine(item) {
 }
 
 // 품질 — PoB가 로컬 mod 계산에 실제로 쓴다(20% 품질 무기와 0%는 DPS가 크게 다르다).
+// 카카오 거래소의 이름은 「퀄리티」다(2026-12-26 두 게임 매물 28개) — 「품질」만 보던 동안 한글 원문 폴백에서 빠졌다.
 export function qualityLine(item) {
-  const raw = propValue(item, /품질|Quality/)
+  const raw = propValue(item, /품질|퀄리티|Quality/)
   const m = raw && raw.match(/-?\d+/)
   return m ? 'Quality: +' + m[0] + '%' : null
 }
 
-// 소켓·링크 — 같은 group끼리 '-'로 잇고 그룹 사이는 공백(인게임 Ctrl+C 포맷).
-export function socketsLine(item) {
+// 소켓·링크 — 같은 group끼리 '-'로 잇고 그룹 사이는 공백(인게임 Ctrl+C 포맷). 한글 복사(itemTextKo.js)도 쓴다.
+export function socketGroups(item) {
   const list = (item && item.sockets) || []
   if (!list.length) return null
   const groups = []
@@ -56,7 +57,37 @@ export function socketsLine(item) {
     if (!groups[g]) groups[g] = []
     groups[g].push((s && s.sColour) || 'W') // 색 미상은 화이트로 — 링크 구조가 더 중요하다
   }
-  return 'Sockets: ' + groups.filter(Boolean).map((g) => g.join('-')).join(' ')
+  return groups.filter(Boolean).map((g) => g.join('-')).join(' ')
+}
+/** PoE2 홈 — 색도 링크도 없다. 룬 홈은 S, 주얼 홈은 J. 룬 홈이 하나도 없으면(= PoE1) null. */
+export function runeSockets(item) {
+  const list = (item && item.sockets) || []
+  return list.some((s) => s && (s.type === 'rune' || s.type === 'jewel')) ? list.map((s) => (s && s.type === 'jewel' ? 'J' : 'S')).join(' ') : null
+}
+export function socketsLine(item) {
+  const groups = runeSockets(item) || socketGroups(item)
+  return groups ? 'Sockets: ' + groups : null
+}
+
+// 옵션 꼬리표 — 거래소는 제작·분열·훼손·변이 옵션을 explicitMods 안에 섞어 보내고 flags 로 가른다(2026-12-26 실측, 두 게임).
+const MOD_FLAGS = ['fractured', 'desecrated', 'mutated', 'crafted']
+/**
+ * 옵션 하나 → 줄들과 꼬리표. 게임 마크업([Block|막기])만 벗기고 내용은 손대지 않는다.
+ * @param {string} [tag] 묶음 전체의 꼬리표(implicit 등). 없으면 옵션의 flags 로 정한다.
+ */
+export function modParts(m, tag) {
+  const text = (typeof m === 'string' ? m : m && m.description) || ''
+  return {
+    lines: stripTags(text).split('\n').map((l) => l.trim()).filter(Boolean),
+    tag: tag || MOD_FLAGS.find((f) => m && m.flags && m.flags[f]) || null,
+  }
+}
+/** 옵션 묶음 → 영문 PoB 글의 줄. 한 옵션이 여러 줄이면 줄마다 꼬리표를 붙인다 — PoB 는 줄 단위로 종류를 읽는다. */
+export function modLines(list, tag) {
+  return (list || []).flatMap((m) => {
+    const p = modParts(m, tag)
+    return p.lines.map((l) => (p.tag ? l + ' (' + p.tag + ')' : l))
+  })
 }
 
 // 영향력(Shaper/Elder/…) — PoB가 "Shaper Item" 같은 줄로 인식한다.
@@ -106,23 +137,19 @@ export function buildPobText(item, baseMap = {}, opts = {}) {
   if (name) head.push(name)
   head.push(en ? (item.baseType || '') : (base ? base[0] : (item.baseType || '')))
 
-  // 한 mod가 여러 줄(\n)일 수 있음(예: 서판 implicit, 군단 주얼) → 줄 단위로 펼치고 접미 부착.
-  // 게임 마크업([Block|막기])만 벗기고 내용은 손대지 않는다.
-  const modLines = (list, suffix) => {
-    const out = []
-    ;(list || []).forEach((m) => {
-      const raw = typeof m === 'string' ? m : m.description
-      stripTags(raw).split('\n').forEach((l) => { const s = l.trim(); if (s) out.push(s + suffix) })
-    })
-    return out
-  }
-  const ench = modLines(item.enchantMods, ' (enchant)')
-  const impl = modLines(item.implicitMods, ' (implicit)')
+  const ench = modLines(item.enchantMods, 'enchant')
+  // 룬 옵션 — PoE2 는 홈에 낀 룬의 능력치가 여기에만 온다. 빼면 PoB 계산에서 그만큼 사라진다(2026-12-26 까지 그랬다).
+  const rune = modLines(item.runeMods, 'rune')
+  // 부여 스킬 — PoE2 무기. 게임 복사 글처럼 꼬리표 없이 한 구역.
+  const skills = (item.grantedSkills || [])
+    .map((s) => [s && s.name, s && s.values && s.values[0] && s.values[0][0]].map((v) => stripTags(v || '').trim()))
+    .filter(([n, v]) => n && v).map(([n, v]) => n + ': ' + v)
+  const impl = modLines(item.implicitMods, 'implicit')
   // 인게임 표기 순서: fractured → explicit → crafted (한 섹션). PoB는 접미로 구분
   const expl = [
-    ...modLines(item.fracturedMods, ' (fractured)'),
-    ...modLines(item.explicitMods, ''),
-    ...modLines(item.craftedMods, ' (crafted)'),
+    ...modLines(item.fracturedMods, 'fractured'),
+    ...modLines(item.explicitMods),
+    ...modLines(item.craftedMods, 'crafted'),
   ]
 
   const sections = [head]
@@ -137,8 +164,12 @@ export function buildPobText(item, baseMap = {}, opts = {}) {
   if (sock) sections.push([sock])
   if (item.ilvl != null) sections.push(['Item Level: ' + item.ilvl])
   if (ench.length) sections.push(ench)
+  if (rune.length) sections.push(rune)
+  if (skills.length) sections.push(skills)
   if (impl.length) sections.push(impl)
   if (expl.length) sections.push(expl)
+  const crucible = modLines(item.crucibleMods, 'crucible') // PoE1 도가니 — 지금은 스탠다드에만 남아 있다
+  if (crucible.length) sections.push(crucible)
   const infl = influenceLines(item)
   if (infl.length) sections.push(infl)
   if (item.corrupted) sections.push(['Corrupted'])

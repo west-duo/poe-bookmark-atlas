@@ -21,6 +21,7 @@ import { mountPanel } from './panel/panel.js'
 import { initFuzzyPrefix } from './fuzzyPrefix.js'
 import { initPriceDefault } from './price-default.js'
 import { buildPobText } from '../lib/pobExport.js'
+import { buildKoreanItemText, koreanItemClass } from '../lib/itemTextKo.js'
 import { attachTierChips, rowStatId, rowTierStatId } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
 import { readLiveTypeFilters } from './typeFilterDom.js'
@@ -185,6 +186,7 @@ const pobSellers = new Map() // result.id → listing.account.name — 찜한 �
 let resultLeague = null
 let lastRatesLeague = null // lastRates 가 어느 리그 것인가 — resultLeague 와 다르면 칩에 쓰지 않는다
 let lastRates = null // BE 원본 응답({exchange_rates, items}) — 검색마다 스냅샷 fetch에서 갱신. items엔 큐레이션 4종 밖 60여 화폐(쥬얼러·색채 등) 시세
+let koClassNames = null // 아이템 종류의 한글 이름표(「아이템 종류:」 줄) — 한글 복사를 처음 누를 때 1회 로드
 let pobMaps = null // { baseMap } — 클릭 시 1회 lazy 로드. 번역 맵 3종은 2026-08-23 에 뺐다(아래 ensurePobMaps 주석)
 
 function pobCopyText(t) {
@@ -285,6 +287,17 @@ async function pobCopy(item, btn, id) {
     }
   } catch (err) { LOG('PoB 복사 실패', String(err)); pobFlash(btn, '복사 실패', '다시 시도') }
 }
+// 한글 복사 — 게임에서 복사한 것과 같은 글. 피오비 아틀라스처럼 한글 아이템을 읽는 곳에 붙인다.
+// 영문 거래소에 묻지 않는다: 카카오 거래소가 준 아이템이 이미 한글이다. 그래서 영문 거래소에는 이 버튼이 없다.
+const KOREAN_TRADE = location.hostname !== 'www.pathofexile.com'
+async function koreanCopy(item, btn) {
+  try {
+    const maps = await ensurePobMaps()
+    koClassNames ??= (await (game === 'poe1' ? import('../lib/itemClassKo.poe1.json') : import('../lib/itemClassKo.poe2.json'))).default
+    await pobCopyText(buildKoreanItemText(item, { game, itemClass: koreanItemClass(item, maps.baseMap, koClassNames) }))
+    pobFlash(btn, '복사됨', '한글 ✓')
+  } catch (err) { LOG('한글 복사 실패', String(err)); pobFlash(btn, '복사 실패', '다시 시도') }
+}
 // Shift+클릭 — PoB 결과가 이상할 때 제보(웹훅 없이: 클라이언트에 Discord 웹훅 시크릿을 두면 추출·악용 위험이 있어
 // 제보 텍스트를 클립보드에 복사 + 기존 공개 초대 링크로 Discord를 열어 사용자가 직접 붙여넣게 한다).
 //
@@ -321,7 +334,7 @@ function pobEnsureStyle() {
   st.textContent = `
   .ba-pob-wrap { display: block; text-align: center; margin-top: 6px; }
   /* PoB 버튼 + 찜(★)을 한 덩어리로 — 기존 배치 로직(3단 폴백)이 이 그룹 하나만 옮기면 되게 한다 */
-  .ba-row-btns { display: inline-flex; align-items: center; gap: 6px; }
+  .ba-row-btns { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
   .ba-watch-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
     width: 30px; height: 30px; padding: 0; cursor: pointer; font-family: inherit; font-size: 14px; line-height: 1;
     color: #b9adf1; background: rgba(167, 139, 250, 0.10); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px);
@@ -1306,6 +1319,16 @@ function injectPobButtons() {
     const group = document.createElement('div')
     group.className = 'ba-row-btns'
     group.append(star, btn) // ★ 를 PoB 앞에 — 사용자 요청(2026-08-06)
+    if (KOREAN_TRADE) {
+      const ko = document.createElement('button')
+      ko.type = 'button'
+      ko.className = 'ba-pob-btn ba-pob-btn--ko'
+      ko.innerHTML = '<b>PoB</b><span>한글 복사</span>' // 정적 문자열
+      ko.setAttribute('data-tip', '이 아이템을 한글 텍스트로 복사\n게임에서 복사한 것과 같은 형식\n\n《피오비 아틀라스》(exile.kr)처럼\n한글 아이템을 읽는 곳에 Ctrl+V')
+      bindPageTip(ko)
+      ko.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); koreanCopy(item, ko) })
+      group.append(ko)
+    }
     // 1순위: 아이템 이미지 컬럼(.iconContainer) 맨 아래 — 자연 흐름이라 겹칠 일이 없고, 이미지 로딩
     // 타이밍과 무관하며, poe1 세로로 긴 무기 이미지에서 버튼이 늘어지는 문제(높이 매칭)도 없다.
     //
@@ -2111,7 +2134,7 @@ function showTourDemo(side) {
     <div class="ba-demo-where">검색 결과</div>
     <div class="ba-demo-name">형상 없는 반지</div>
     <div class="ba-demo-price">제시 가격 12 <span class="ba-exr-chip">${demoChipHtml()}</span></div>
-    <div class="ba-pob-wrap"><button type="button" class="ba-pob-btn" tabindex="-1"><b>PoB</b><span>영문 복사</span></button></div>`
+    <div class="ba-pob-wrap"><button type="button" class="ba-pob-btn" tabindex="-1"><b>PoB</b><span>영문 복사</span></button>${KOREAN_TRADE ? ' <button type="button" class="ba-pob-btn ba-pob-btn--ko" tabindex="-1"><b>PoB</b><span>한글 복사</span></button>' : ''}</div>`
   document.body.appendChild(el)
   // 패널이 덮은 쪽을 피해 남은 영역 가운데에 놓는다(패널 = 폭 384 + 좌우 여백 14).
   const RESERVED = 412

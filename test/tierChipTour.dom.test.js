@@ -83,7 +83,7 @@ describe('PoE2 — 티어 칩 스텝이 투어에 있다', () => {
   it('PoB 스텝보다 앞에 온다 — 조건을 짜고 나서 결과를 본다', async () => {
     await mount('poe2')
     const titles = await walkTitles()
-    expect(titles.indexOf(TIER_STEP_TITLE)).toBeLessThan(titles.indexOf('아이템을 PoB로'))
+    expect(titles.indexOf(TIER_STEP_TITLE)).toBeLessThan(titles.indexOf('아이템을 PoB로 — 영문·한글 복사'))
   })
 
   // 화면에 진짜 칩이 없으면(검색 전·PoE1 페이지) 투어가 예시 요소를 띄운다.
@@ -105,7 +105,7 @@ describe('PoE1 — 없는 기능을 가르치지 않는다', () => {
   it('다른 스텝은 그대로 남는다', async () => {
     await mount('poe1')
     const titles = await walkTitles()
-    expect(titles).toContain('아이템을 PoB로')
+    expect(titles).toContain('아이템을 PoB로 — 영문·한글 복사')
     expect(titles).toContain('가격을 한눈에')
   })
 
