@@ -8,12 +8,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "postbuild": "node scripts/check-fuzzy-ko-license.mjs",
+    "build:dev": "npm run build && ext-dev-reload apply dist --name bookmark-atlas",
+    "postbuild": "node scripts/check-fuzzy-ko-license.mjs && ext-dev-reload check dist",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.0.0",
+    "@west-duo/ext-dev-reload": "github:west-duo/ext-dev-reload#v0.1.0",
     "jsdom": "^29.1.1",
     "vite": "^5.4.0",
     "vitest": "^2.1.0"

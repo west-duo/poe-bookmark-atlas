@@ -22,7 +22,7 @@ zip 생성 방법:
   ```
 - **탐색기**: `dist` 폴더 안으로 들어가 → 내용물 전체(`assets`, `manifest.json`, `service-worker-loader.js`, `src`) 선택 → 우클릭 → "압축(zip)"
 
-확인: 압축 파일을 열었을 때 최상위에 `manifest.json`이 보이면 정상.
+확인: `npx --no ext-dev-reload check deploy/poe-bookmark-atlas-X.Y.Z.zip` — 최상위에 `manifest.json`이 있고 개발용 새로고침 코드가 섞이지 않았는지 본다.
 
 ## 2. 개발자 등록
 
