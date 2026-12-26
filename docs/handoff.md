@@ -20,7 +20,9 @@ POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확
 - **스토어용은 `npm run build` 그대로다.** 빌드 끝에 `ext-dev-reload check dist` 가 개발용 흔적을 찾으면 실패한다. `build:dev` 뒤의 `dist` 로 zip 을 만들지 않도록, 만든 zip 도 `npx --no ext-dev-reload check deploy/<zip>` 으로 본다. `--no` 는 설치돼 있지 않을 때 npm 에서 같은 이름의 다른 패키지를 받지 않게 한다.
 - 이 변경을 받은 체크아웃은 **`npm install` 을 한 번** 해야 `npm run build` 가 끝까지 돈다(`ext-dev-reload` 를 찾지 못한다는 오류가 이것이다).
 - `.npmrc` 의 `allow-git=root` 는 지우지 않는다 — npm 12 는 깃 주소 패키지를 기본으로 막아, 없으면 `npm install` 이 통째로 실패한다(`EALLOWGIT`). `root` 는 이 저장소의 `package.json` 에 직접 적은 것만 허용한다. npm 12.2.3 에서 `npm ci` 성공을 확인했다.
-- 확인(임시 크로미움, 거래소 주소는 빈 페이지로 대신): 스토어 zip 1.2.2 를 싣고 1.2.3 빌드로 바꾼 뒤 신호를 보내면 1.2.3 이 된다. 신호 전에는 1.2.2 그대로다. 실제 크롬에서는 아직 보지 않았다.
+- 확인(임시 크로미움, 거래소 주소는 빈 페이지로 대신): 스토어 zip 1.2.2 를 싣고 1.2.3 빌드로 바꾼 뒤 신호를 보내면 1.2.3 이 된다. 신호 전에는 1.2.2 그대로다.
+- 확인(실제 크롬, 2026-12-26): 사람이 한 번 새로고침한 뒤 `build:dev` 를 다시 돌렸다. 신호 전에 연 탭은 옛 빌드, 신호 뒤에 연 탭은 새 빌드였고, 오래된 탭에 보낸 신호는 `stale` 로 표시됐다.
+- **Claude in Chrome 으로 신호를 보내면 그 호출이 `Cannot access a chrome-extension:// URL of different extension` 오류로 끝난다.** 신호는 전달됐으니 다시 보내지 말고, 새 탭에서 값을 본다. 신호를 보낸 탭은 그 도구로 더 읽지 못한다.
 
 ## 1.2.3 릴리즈 준비 (2026-12-26)
 
