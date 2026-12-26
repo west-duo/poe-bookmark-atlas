@@ -4,7 +4,7 @@
 // 제보(2026-11-16 「북마크 저장 단축키가 안 된다」): 한 프로필에 스토어판(꺼 둠)과 개발 빌드가 함께 있었고
 // Alt+S 는 꺼진 스토어판이 쥐고 있어 개발 빌드에는 배정이 없었다. 팝오버는 그래도 Alt+S 라고 적고 있었다.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mountPanel } from '../src/content/panel/panel.js'
+import { mountPanel, WHATS_NEW_VERSION } from '../src/content/panel/panel.js'
 
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = function () {}
 if (typeof globalThis.CSS === 'undefined' || !globalThis.CSS.escape) globalThis.CSS = { escape: (s) => String(s) }
@@ -28,7 +28,8 @@ beforeEach(async () => {
   globalThis.__resetChromeMock()
   localStorage.clear()
   document.body.innerHTML = ''
-  await chrome.storage.local.set({ tourDone: true, settingsTourSeen: true, whatsNewSeen: '99.0.0' })
+  // 안내는 본 버전이 지금 버전과 **같을 때만** 안 뜬다. 다르면 1.2초 뒤 떠서 다음 테스트의 설정까지 되돌린다.
+  await chrome.storage.local.set({ tourDone: true, settingsTourSeen: true, whatsNewSeen: WHATS_NEW_VERSION })
 })
 
 describe('단축키 팝오버 — 실제 배정', () => {

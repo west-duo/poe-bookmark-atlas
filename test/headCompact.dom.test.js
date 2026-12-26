@@ -9,7 +9,7 @@
 //
 // 실제로 시세·동향이 화면에서 사라지는지는 CSS 라 jsdom 이 못 잰다 — 브라우저 하네스로 확인한다.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mountPanel } from '../src/content/panel/panel.js'
+import { mountPanel, WHATS_NEW_VERSION } from '../src/content/panel/panel.js'
 
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = function () {}
 if (typeof globalThis.CSS === 'undefined' || !globalThis.CSS.escape) globalThis.CSS = { escape: (s) => String(s) }
@@ -40,8 +40,9 @@ beforeEach(async () => {
   globalThis.__resetChromeMock()
   localStorage.clear()
   document.body.innerHTML = ''
-  // 첫 실행 가이드·새 기능 안내가 끼어들지 않게
-  await chrome.storage.local.set({ tourDone: true, settingsTourSeen: true, whatsNewSeen: '99.0.0' })
+  // 첫 실행 가이드·새 기능 안내가 끼어들지 않게.
+  // 안내는 본 버전이 지금 버전과 **같을 때만** 안 뜬다. 다르면 1.2초 뒤 떠서 다음 테스트의 설정까지 되돌린다.
+  await chrome.storage.local.set({ tourDone: true, settingsTourSeen: true, whatsNewSeen: WHATS_NEW_VERSION })
 })
 afterEach(() => { document.body.innerHTML = '' })
 

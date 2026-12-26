@@ -15,6 +15,8 @@ POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확
 2. 거래소 탭에서 `document.dispatchEvent(new Event('dev-reload:bookmark-atlas'))` — 새로고침만 볼 때는 조건이 없는 검색 첫 화면을 연다. 조건이 담긴 주소는 열자마자 거래소에 검색을 보낸다(전역 §36).
 3. 탭을 **새로 연 뒤** `document.documentElement.getAttribute('data-dev-reload-bookmark-atlas')` 가 1의 「빌드」 값과 같은지 본다. 값이 없으면 개발용 빌드가 아니거나 스토어 설치본이다.
 
+- **새 탭에서 새 「빌드」 값을 볼 때까지 신호를 보낸 탭은 닫거나 새로고침하지 않는다.** 신호가 확장에 닿기 전에 탭이 사라지면 `reloading` 으로 보였어도 새로고침되지 않는다(윈도우의 크로미움·엣지에서 확인).
+- `build:dev` 가 「크롬이 거절할 빌드」로 멈추면 적힌 것을 고쳐 다시 빌드한다. 콘텐츠 스크립트의 글자(UTF-8), 주소 패턴, `version` 을 본다. 그대로 새로고침했다면 확장이 꺼져 신호로는 살릴 수 없었다. 다른 이유로 꺼졌으면 고친 뒤 `chrome://extensions` 에서 사람이 새로고침을 한 번 누른다.
 - **처음 한 번은 사람이 새로고침해야 한다** — 신호를 받는 코드가 그때 처음 올라간다. 개발자 모드는 켜 둔다(꺼져 있으면 크롬이 새로고침 때 확장을 끈다).
 - 작업 폴더의 빌드를 지금 올라와 있는 폴더로 보내기: `npm run build && npx --no ext-dev-reload apply dist --name bookmark-atlas --out <올라와 있는 폴더>`. 그 폴더가 이미 개발용 빌드일 때만 덮어쓴다. 메인 `dist` 는 사용자가 실제로 쓰는 확장이라 바꾸기 전에 묻는다.
 - **스토어용은 `npm run build` 그대로다.** 빌드 끝에 `ext-dev-reload check dist` 가 개발용 흔적을 찾으면 실패한다. `build:dev` 뒤의 `dist` 로 zip 을 만들지 않도록, 만든 zip 도 `npx --no ext-dev-reload check deploy/<zip>` 으로 본다. `--no` 는 설치돼 있지 않을 때 npm 에서 같은 이름의 다른 패키지를 받지 않게 한다.
@@ -23,6 +25,11 @@ POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확
 - 확인(임시 크로미움, 거래소 주소는 빈 페이지로 대신): 스토어 zip 1.2.2 를 싣고 1.2.3 빌드로 바꾼 뒤 신호를 보내면 1.2.3 이 된다. 신호 전에는 1.2.2 그대로다.
 - 확인(실제 크롬, 2026-12-26): 사람이 한 번 새로고침한 뒤 `build:dev` 를 다시 돌렸다. 신호 전에 연 탭은 옛 빌드, 신호 뒤에 연 탭은 새 빌드였고, 오래된 탭에 보낸 신호는 `stale` 로 표시됐다.
 - **Claude in Chrome 으로 신호를 보내면 그 호출이 `Cannot access a chrome-extension:// URL of different extension` 오류로 끝난다.** 새로 연 탭에서 처음 보낸 신호라면 전달된 것이다. 새 탭을 열어 값을 본다. 신호를 보낸 탭은 그 도구로 더 읽지 못하고 다음 신호도 전달하지 못하므로, 신호는 매번 새로 연 탭에서 보낸다. 새 탭의 값이 그대로면 그 새 탭에서 다시 보낸다.
+
+### 가끔 실패하던 패널 테스트 (2026-12-26)
+
+- 원인: `headCompact`·`commandKeysPanel` 이 「새로워진 기능」 안내를 끄려고 `whatsNewSeen: '99.0.0'` 을 넣었는데, 안내는 본 버전이 `WHATS_NEW_VERSION` 과 **같을 때만** 안 뜬다. 그래서 앞 테스트의 패널이 1.2초 뒤 안내를 띄우며 다음 테스트의 저장값을 되돌렸다. PC 가 바쁠 때만 시간이 겹쳐 드물게 보였다.
+- 고침: `WHATS_NEW_VERSION` 을 `panel.js` 맨 위에서 내보내고 테스트가 그 값을 가져다 쓴다. `settingsTour` 도 같은 문제라 함께 고쳤다. 패널을 띄우는 테스트를 새로 쓸 때도 이 값을 쓴다. 화면 동작은 바뀌지 않는다.
 
 ## 1.2.3 릴리즈 준비 (2026-12-26)
 

@@ -7,7 +7,7 @@
 //
 // 위치·크기는 jsdom 이 레이아웃을 안 하므로 못 잰다 — 실제 스포트라이트 배치는 브라우저 하네스로 확인한다.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mountPanel, SETTINGS_TOUR } from '../src/content/panel/panel.js'
+import { mountPanel, SETTINGS_TOUR, WHATS_NEW_VERSION } from '../src/content/panel/panel.js'
 
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = function () {}
 if (typeof globalThis.CSS === 'undefined' || !globalThis.CSS.escape) globalThis.CSS = { escape: (s) => String(s) }
@@ -46,8 +46,9 @@ beforeEach(async () => {
   //   바꾼 '왼쪽'이 다음 테스트의 시작 상태로 새어 든다(실제로 한 번 걸렸다).
   localStorage.clear()
   document.body.innerHTML = ''
-  // 첫 실행 가이드가 1.2초 뒤 자동으로 뜨는 것을 막는다 — 여기서 보려는 건 설정 투어다.
-  await chrome.storage.local.set({ tourDone: true, whatsNewSeen: '0.9.0' })
+  // 첫 실행 가이드와 새 기능 안내가 1.2초 뒤 자동으로 뜨는 것을 막는다 — 여기서 보려는 건 설정 투어다.
+  // 안내는 본 버전이 지금 버전과 **같을 때만** 안 뜬다. 다르면 1.2초 뒤 떠서 다음 테스트의 설정까지 되돌린다.
+  await chrome.storage.local.set({ tourDone: true, whatsNewSeen: WHATS_NEW_VERSION })
 })
 afterEach(() => { document.body.innerHTML = '' })
 
