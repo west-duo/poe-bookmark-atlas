@@ -1578,7 +1578,7 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     // 고유·비고유 이름 칩 — 저장한 조건의 희귀도로 칠한다. 칠할 수 있는 북마크가 없으면 일반 이름 칩을 가리킨다.
     { sel: '.ba-open[data-rarity]', sel2: '.ba-open', since: '0.14.0', title: '고유인지 비고유인지 한눈에',
       body: '북마크 이름 칩의 테두리 색으로 무엇을 찾는 검색인지 구분해요 — <b>주황</b>은 고유 아이템, <b>노랑</b>은 비고유(희귀·마법 등) 아이템 검색이에요. 히스토리 제목과 찜한 매물 이름도 같은 색이에요. 희귀도를 「모두」로 둔 검색은 칠하지 않아요.' },
-    { sel: '.ba-pob-btn', global: true, demo: true, title: '아이템을 PoB로 — 영문·한글 복사',
+    { sel: '.ba-pob-btn--ko', sel2: '.ba-pob-btn', global: true, demo: true, since: '1.2.3', title: '아이템을 PoB로 — 영문·한글 복사',
       body: '검색 결과 카드의 <b>PoB</b> 버튼으로 아이템 정보를 복사해요.<br>' +
         '<b>영문 복사</b> — Path of Building에 붙여 넣는 영문 텍스트예요.<br>' +
         '<b>한글 복사</b> — 게임에서 복사한 것과 같은 한글 텍스트예요. <b>피오비 아틀라스</b>(exile.kr)처럼 한글 아이템을 읽는 곳에 붙여 넣으세요. 카카오 거래소에서만 나와요.' },
@@ -1640,7 +1640,7 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
   //        읽지 않게, 다음 릴리즈에 한 번 보여 준다. 키는 manifest 버전과 묶여 있지 않다(같은 값이면 된다).
   //        PoE1 은 0.16.0 에 놓친 속성 목록 소식도 함께(PoE1 2스텝 · PoE2 1스텝).
   // 1.2.2: 원하는 베이스만(게임별 1스텝). 스토어에 1.2.1 이 게시된 뒤라 1.2.0 소식(가중 합계)은 이미 나갔다.
-  const WHATS_NEW_VERSION = '1.2.2'
+  const WHATS_NEW_VERSION = '1.2.3'
   /**
    * 게임 전용 스텝을 걸러낸다. 스텝에 `game` 이 없으면 두 게임 공통이다.
    * 여기서 걸러야 하는 이유: PoE1 사용자에게 티어 칩 스텝을 보여주면 가리킬 대상도 없고
@@ -1820,13 +1820,14 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
       const scope = step.global ? document : root
       // sel2: 1순위 대상이 없을 때의 대체 선택자. 조건 칩 스텝처럼 "클릭 가능한 형태(.ba-cond--add)"가
       // 원본 query를 가진 카드에만 붙는 경우, 옛 북마크만 있는 사용자에게도 최소한 같은 칩을 가리키게 한다.
-      let target = scope.querySelector(step.sel) || (step.sel2 ? scope.querySelector(step.sel2) : null)
+      const find = () => scope.querySelector(step.sel) || (step.sel2 ? scope.querySelector(step.sel2) : null)
+      let target = find()
       // 페이지 쪽 대상(PoB 버튼·환산 칩)이 없으면 = 검색 결과가 없는 화면 → 투어 동안만 '예시' 요소를 놓고 그걸 가리킨다.
       // (패널이 빈 목록에서 seedDemoData로 예시를 띄우는 것과 같은 처리) 예시가 필요 없는 스텝에선 즉시 치운다.
       if (tourDemo) {
         if (step.demo && (!target || !target.getBoundingClientRect().width)) {
           tourDemo.show(panelSide)
-          target = scope.querySelector(step.sel)
+          target = find()
         } else if (!step.demo) tourDemo.hide()
       }
       if (target && !target.getBoundingClientRect().width) {

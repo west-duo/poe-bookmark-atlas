@@ -174,7 +174,7 @@ describe('둘러보기로 데려오는 신호', () => {
     const card = await waitForTour(2500) // 1.2초 뒤에 뜬다
     expect(card, '새로워진 기능 안내가 안 떴다 — 스텝의 since 가 WHATS_NEW_VERSION 과 어긋났을 수 있다').not.toBeNull()
     expect(card.querySelector('.ba-tour-step').textContent).toContain('새로워진 기능')
-    // 1.2.2 소식은 게임별 「원하는 베이스만」 스텝 하나다(이 화면은 PoE2).
+    // 1.2.3 소식은 PoB 영문·한글 복사 스텝 하나다.
     // 순서·개수를 숫자로 박지 않는다: 스텝을 하나 넣을 때마다 깨지고, 정작 봐야 할 건
     // "무엇이 들어 있고 어디서 끝나는가"다.
     const titles = []
@@ -187,7 +187,7 @@ describe('둘러보기로 데려오는 신호', () => {
       next.click()
       await new Promise((r) => setTimeout(r, 40))
     }
-    expect(titles, 'PoE2 원하는 베이스만 소식 하나만 떠야 한다').toEqual(['속성 목록 — 원하는 베이스만 찾기'])
+    expect(titles, 'PoB 한글 복사 소식 하나만 떠야 한다').toEqual(['아이템을 PoB로 — 영문·한글 복사'])
   })
 
   it('한 번 본 사람에게는 다시 뜨지 않고, 투어가 끝나면 모달도 닫힌다', async () => {
