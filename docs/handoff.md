@@ -7,6 +7,20 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
+## 확장 스스로 새로고침 — 개발용 빌드 (2026-12-26)
+
+고친 빌드를 화면에서 보려고 `chrome://extensions` 새로고침을 사람이 누르던 단계를 없앴다. 도구는 모든 확장이 함께 쓰는 [`west-duo/ext-dev-reload`](https://github.com/west-duo/ext-dev-reload)(공개 저장소, 태그로 가져온다).
+
+1. `npm run build:dev` — 평소 빌드 뒤 `dist` 에 개발용 파일을 덧붙인다. 끝에 「빌드」 값과 아래 코드를 찍는다.
+2. 거래소 탭에서 `document.dispatchEvent(new Event('dev-reload:bookmark-atlas'))` — 새로고침만 볼 때는 조건이 없는 검색 첫 화면을 연다. 조건이 담긴 주소는 열자마자 거래소에 검색을 보낸다(전역 §36).
+3. 탭을 **새로 연 뒤** `document.documentElement.getAttribute('data-dev-reload-bookmark-atlas')` 가 1의 「빌드」 값과 같은지 본다. 값이 없으면 개발용 빌드가 아니거나 스토어 설치본이다.
+
+- **처음 한 번은 사람이 새로고침해야 한다** — 신호를 받는 코드가 그때 처음 올라간다. 개발자 모드는 켜 둔다(꺼져 있으면 크롬이 새로고침 때 확장을 끈다).
+- 작업 폴더의 빌드를 지금 올라와 있는 폴더로 보내기: `npm run build && npx ext-dev-reload apply dist --name bookmark-atlas --out <올라와 있는 폴더>`. 그 폴더가 이미 개발용 빌드일 때만 덮어쓴다. 메인 `dist` 는 사용자가 실제로 쓰는 확장이라 바꾸기 전에 묻는다.
+- **스토어용은 `npm run build` 그대로다.** 빌드 끝에 `ext-dev-reload check dist` 가 개발용 흔적을 찾으면 실패한다. `build:dev` 뒤의 `dist` 로 zip 을 만들지 않도록, 만든 zip 도 `npx ext-dev-reload check deploy/<zip>` 으로 본다.
+- 이 변경을 받은 체크아웃은 **`npm install` 을 한 번** 해야 `npm run build` 가 끝까지 돈다(`ext-dev-reload` 를 찾지 못한다는 오류가 이것이다).
+- 확인(임시 크로미움, 거래소 주소는 빈 페이지로 대신): 스토어 zip 1.2.2 를 싣고 1.2.3 빌드로 바꾼 뒤 신호를 보내면 1.2.3 이 된다. 신호 전에는 1.2.2 그대로다. 실제 크롬에서는 아직 보지 않았다.
+
 ## 1.2.3 릴리즈 준비 (2026-12-26)
 
 - 실린 것: #194 즉시 구입 화폐 기본값·가중 합계 베타 표시 제거 · #195 게임 데이터 v2026.12.24 · #197 거짓 경고 · #198 환산 칩 리그 · #199 주소로 연 첫 검색 · #200 PoB 한글 복사·PoE2 영문 복사 보강 · 결과 행 버튼 자리 수정.
