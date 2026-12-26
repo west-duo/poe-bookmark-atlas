@@ -1578,7 +1578,10 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     // 고유·비고유 이름 칩 — 저장한 조건의 희귀도로 칠한다. 칠할 수 있는 북마크가 없으면 일반 이름 칩을 가리킨다.
     { sel: '.ba-open[data-rarity]', sel2: '.ba-open', since: '0.14.0', title: '고유인지 비고유인지 한눈에',
       body: '북마크 이름 칩의 테두리 색으로 무엇을 찾는 검색인지 구분해요 — <b>주황</b>은 고유 아이템, <b>노랑</b>은 비고유(희귀·마법 등) 아이템 검색이에요. 히스토리 제목과 찜한 매물 이름도 같은 색이에요. 희귀도를 「모두」로 둔 검색은 칠하지 않아요.' },
-    { sel: '.ba-pob-btn', global: true, demo: true, title: '아이템을 PoB로', body: '검색 결과 카드의 "PoB" 버튼을 누르면 그 아이템을 영문 Path of Building import 텍스트로 복사해요.' },
+    { sel: '.ba-pob-btn', global: true, demo: true, title: '아이템을 PoB로 — 영문·한글 복사',
+      body: '검색 결과 카드의 <b>PoB</b> 버튼으로 아이템 정보를 복사해요.<br>' +
+        '<b>영문 복사</b> — Path of Building에 붙여 넣는 영문 텍스트예요.<br>' +
+        '<b>한글 복사</b> — 게임에서 복사한 것과 같은 한글 텍스트예요. <b>피오비 아틀라스</b>(exile.kr)처럼 한글 아이템을 읽는 곳에 붙여 넣으세요. 카카오 거래소에서만 나와요.' },
     { sel: '.ba-exr-chip', global: true, demo: true, title: '가격을 한눈에', body: '제시 가격(POE1 카오스, POE2 엑잘) 옆에 환산값이 자동으로 붙어요 — 서미누기 환율 기준.' },
     { sel: '.ba-folder-savechip', title: '폴더에 바로 저장', body: '각 폴더 맨 위의 "+ 이 폴더에 현재 검색 저장"을 누르면, 지금 거래소 검색을 그 폴더로 곧장 넣을 수 있어요.' },
     { sel: '.ba-open', since: '0.9.0', title: '한 번에 다시 열기', body: '북마크 이름을 클릭하면 그 검색을 거래소에서 그대로 다시 엽니다. 복잡한 조건을 다시 짤 필요가 없어요. 어디에 열지는 설정에서 정하고(현재 탭 / 새 탭), <b>Ctrl 클릭</b>은 언제나 그 반대로 엽니다.' },

@@ -1,0 +1,820 @@
+{
+ "poe2Rare": {
+  "sockets": [
+   {
+    "group": 0,
+    "type": "rune"
+   },
+   {
+    "group": 1,
+    "type": "rune"
+   },
+   {
+    "group": 2,
+    "type": "rune"
+   }
+  ],
+  "name": "태풍 장막",
+  "typeLine": "흐르는 의복",
+  "baseType": "흐르는 의복",
+  "rarity": "Rare",
+  "ilvl": 77,
+  "identified": true,
+  "corrupted": true,
+  "properties": [
+   {
+    "name": "갑옷",
+    "values": [],
+    "displayMode": 0,
+    "type": 109
+   },
+   {
+    "name": "[Quality|퀄리티]",
+    "values": [
+     [
+      "+20%",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 6
+   },
+   {
+    "name": "[EnergyShield|에너지 보호막]",
+    "values": [
+     [
+      "457",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 18
+   }
+  ],
+  "requirements": [
+   {
+    "name": "레벨",
+    "values": [
+     [
+      "70",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 62
+   },
+   {
+    "name": "[Intelligence|지능]",
+    "values": [
+     [
+      "121",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 65
+   }
+  ],
+  "runeMods": [
+   {
+    "description": "[Armour|방어도], [Evasion|회피], [EnergyShield|에너지 보호막] 52% 증가"
+   },
+   {
+    "description": "[ShamanOnlyMods|결속됨]: 생명력 최대치 +60"
+   },
+   {
+    "description": "[ShamanOnlyMods|결속됨]: 마나 최대치 +60"
+   }
+  ],
+  "implicitMods": [
+   {
+    "description": "마나 재생 속도 41% 증가"
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "[Spirit|정신력] +50"
+   },
+   {
+    "description": "[Intelligence|지능] +23"
+   },
+   {
+    "description": "[Resistances|화염] 저항 +25%"
+   },
+   {
+    "description": "[Resistances|번개] 저항 +38%"
+   },
+   {
+    "description": "[EnergyShield|에너지 보호막] 21% 증가",
+    "flags": {
+     "desecrated": true
+    }
+   },
+   {
+    "description": "생명력 최대치 +25",
+    "flags": {
+     "desecrated": true
+    }
+   },
+   {
+    "description": "[EnergyShield|에너지 보호막] 76% 증가",
+    "flags": {
+     "crafted": true
+    }
+   }
+  ],
+  "desecrated": true
+ },
+ "poe2Unique": {
+  "mutated": true,
+  "sockets": [
+   {
+    "group": 0,
+    "type": "rune"
+   }
+  ],
+  "name": "독사의 서약",
+  "typeLine": "출혈 과다 단검",
+  "baseType": "출혈 과다 단검",
+  "rarity": "Unique",
+  "ilvl": 53,
+  "identified": true,
+  "properties": [
+   {
+    "name": "바알 [Dagger|단검]",
+    "values": [],
+    "displayMode": 0,
+    "type": 109
+   },
+   {
+    "name": "[Physical|물리] 피해",
+    "values": [
+     [
+      "30-78",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 9
+   },
+   {
+    "name": "[Critical|치명타 명중] 확률",
+    "values": [
+     [
+      "18.27%",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 12
+   },
+   {
+    "name": "초당 공격 횟수",
+    "values": [
+     [
+      "1.70",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 13
+   }
+  ],
+  "requirements": [
+   {
+    "name": "레벨",
+    "values": [
+     [
+      "39",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 62
+   },
+   {
+    "name": "[Dexterity|민첩]",
+    "values": [
+     [
+      "46",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 64
+   },
+   {
+    "name": "[Intelligence|지능]",
+    "values": [
+     [
+      "33",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 65
+   }
+  ],
+  "grantedSkills": [
+   {
+    "name": "스킬 부여",
+    "values": [
+     [
+      "13레벨 피의 희생",
+      25
+     ]
+    ]
+   }
+  ],
+  "implicitMods": [
+   {
+    "description": "이 무기의 [Ambushing|매복] [Hit|명중]이 준 피해의 28%와 동일한\n[CorruptedBlood|타락한 피]를 [Hit|명중] 시 유발"
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "[Physical|물리] 피해 128% 증가"
+   },
+   {
+    "description": "[Critical|치명타] 확률 +3.27%"
+   },
+   {
+    "description": "[Recently|최근 4초 이내] 플레이어의 [Hit|명중]으로 제거된 [CorruptedBlood|타락한 피] 10당 1초마다 생명력 0.33 재생"
+   },
+   {
+    "description": "[Presence|접근] 효과 범위 59% 증가"
+   },
+   {
+    "description": "[Hit|명중] 시 50%의 확률로 [Bleeding|출혈] 유발"
+   },
+   {
+    "description": "[Dagger|단검] 스킬의 [Projectile|투사체]가 [Bleeding|출혈] 중인 대상의 수와 상관없이 [Chain|연쇄] 가능"
+   }
+  ]
+ },
+ "poe2Flask": {
+  "name": "",
+  "typeLine": "활력 감소의 극한의 생명력 플라스크 - 방대함",
+  "baseType": "극한의 생명력 플라스크",
+  "rarity": "Magic",
+  "ilvl": 82,
+  "identified": true,
+  "properties": [
+   {
+    "name": "[Flask|플라스크]",
+    "values": [],
+    "displayMode": 0,
+    "type": 109
+   },
+   {
+    "name": "{1}초 동안 {0} 생명력 회복",
+    "values": [
+     [
+      "1794",
+      1
+     ],
+     [
+      "3",
+      0
+     ]
+    ],
+    "displayMode": 3
+   },
+   {
+    "name": "사용 시 충전 {1} 중 {0} 소모",
+    "values": [
+     [
+      "10",
+      0
+     ],
+     [
+      "101",
+      1
+     ]
+    ],
+    "displayMode": 3
+   },
+   {
+    "name": "현재 충전량: {0}",
+    "values": [
+     [
+      "0",
+      0
+     ]
+    ],
+    "displayMode": 3
+   }
+  ],
+  "requirements": [
+   {
+    "name": "레벨",
+    "values": [
+     [
+      "64",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 62
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "생명력 회복 95% 증가"
+   },
+   {
+    "description": "사용 시 마나에서 회복한 생명력의 15% 제거"
+   },
+   {
+    "description": "충전 최대치 35% 증가"
+   }
+  ]
+ },
+ "poe1Rare": {
+  "influences": {
+   "shaper": true,
+   "redeemer": true
+  },
+  "fractured": true,
+  "sockets": [
+   {
+    "group": 0,
+    "attr": "I",
+    "sColour": "B"
+   },
+   {
+    "group": 0,
+    "attr": "S",
+    "sColour": "R"
+   },
+   {
+    "group": 0,
+    "attr": "D",
+    "sColour": "G"
+   },
+   {
+    "group": 0,
+    "attr": "S",
+    "sColour": "R"
+   },
+   {
+    "group": 0,
+    "attr": "I",
+    "sColour": "B"
+   },
+   {
+    "group": 0,
+    "attr": "G",
+    "sColour": "W"
+   }
+  ],
+  "name": "경악의 가죽모",
+  "typeLine": "탐욕스러운 사슬옷",
+  "baseType": "탐욕스러운 사슬옷",
+  "rarity": "Rare",
+  "ilvl": 86,
+  "identified": true,
+  "properties": [
+   {
+    "name": "퀄리티",
+    "values": [
+     [
+      "+20%",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 6
+   },
+   {
+    "name": "방어도",
+    "values": [
+     [
+      "590",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 16
+   },
+   {
+    "name": "회피",
+    "values": [
+     [
+      "590",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 17
+   },
+   {
+    "name": "에너지 보호막",
+    "values": [
+     [
+      "284",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 18
+   }
+  ],
+  "requirements": [
+   {
+    "name": "레벨",
+    "values": [
+     [
+      "74",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 62
+   },
+   {
+    "name": "힘",
+    "values": [
+     [
+      "60",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 63
+   },
+   {
+    "name": "민첩",
+    "values": [
+     [
+      "60",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 64
+   },
+   {
+    "name": "지능",
+    "values": [
+     [
+      "60",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 65
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "스킬의 마나 점유 효율 15% 증가",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "낮은 생명력 상태가 아닐 때 받는 카오스 피해가 에너지 보호막에 막힘",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "장착된 지능 젬 레벨 +1"
+   },
+   {
+    "description": "지능 12% 증가"
+   },
+   {
+    "description": "방어도, 회피, 에너지 보호막 99% 증가"
+   },
+   {
+    "description": "자신의 비-저주 오라 스킬 효과 30% 증가"
+   },
+   {
+    "description": "에너지 보호막 최대치 +69",
+    "flags": {
+     "crafted": true
+    }
+   }
+  ]
+ },
+ "poe1Veiled": {
+  "searing": true,
+  "tangled": true,
+  "fractured": true,
+  "sockets": [
+   {
+    "group": 0,
+    "attr": "G",
+    "sColour": "W"
+   }
+  ],
+  "name": "지옥 구원",
+  "typeLine": "단단한 고리 갑옷",
+  "baseType": "단단한 고리 갑옷",
+  "rarity": "Rare",
+  "ilvl": 84,
+  "identified": true,
+  "properties": [
+   {
+    "name": "퀄리티",
+    "values": [
+     [
+      "+1%",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 6
+   },
+   {
+    "name": "방어도",
+    "values": [
+     [
+      "365",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 16
+   },
+   {
+    "name": "회피",
+    "values": [
+     [
+      "108",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 17
+   },
+   {
+    "name": "에너지 보호막",
+    "values": [
+     [
+      "74",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 18
+   }
+  ],
+  "requirements": [
+   {
+    "name": "레벨",
+    "values": [
+     [
+      "65",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 62
+   },
+   {
+    "name": "힘",
+    "values": [
+     [
+      "252",
+      1
+     ]
+    ],
+    "displayMode": 1,
+    "type": 63
+   },
+   {
+    "name": "지능",
+    "values": [
+     [
+      "252",
+      1
+     ]
+    ],
+    "displayMode": 1,
+    "type": 65
+   }
+  ],
+  "enchantMods": [
+   {
+    "description": "비고정 능력치 속성 부여 규모 15% 증가"
+   },
+   {
+    "description": "능력치 요구사항 200% 증가"
+   }
+  ],
+  "implicitMods": [
+   {
+    "description": "소환수가 받을 반사 피해의 +45% 방지"
+   },
+   {
+    "description": "자신의 비-저주 오라 스킬 효과 9% 증가"
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "힘 +60",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "지능 +40",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "회피 +107",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "생명력 최대치 +35",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "생명력 최대치 +3"
+   },
+   {
+    "description": "유아론"
+   }
+  ],
+  "veiledMods": [
+   {
+    "description": "장막 접두어",
+    "flags": {
+     "veiled": true
+    }
+   }
+  ],
+  "veiled": true,
+  "incubatedItem": {
+   "name": "희귀 심연 아이템",
+   "level": 68,
+   "progress": 0,
+   "total": 8924
+  }
+ },
+ "poe1Twice": {
+  "searing": true,
+  "tangled": true,
+  "fractured": true,
+  "sockets": [
+   {
+    "group": 0,
+    "attr": "I",
+    "sColour": "B"
+   },
+   {
+    "group": 0,
+    "attr": "I",
+    "sColour": "B"
+   },
+   {
+    "group": 0,
+    "attr": "I",
+    "sColour": "B"
+   },
+   {
+    "group": 0,
+    "attr": "I",
+    "sColour": "B"
+   }
+  ],
+  "name": "침울한 감옥",
+  "typeLine": "악몽의 배서닛",
+  "baseType": "악몽의 배서닛",
+  "rarity": "Rare",
+  "ilvl": 87,
+  "identified": true,
+  "corrupted": true,
+  "doubleCorrupted": true,
+  "properties": [
+   {
+    "name": "퀄리티",
+    "values": [
+     [
+      "+20%",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 6
+   },
+   {
+    "name": "방어도",
+    "values": [
+     [
+      "367",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 16
+   },
+   {
+    "name": "회피",
+    "values": [
+     [
+      "460",
+      1
+     ]
+    ],
+    "displayMode": 0,
+    "type": 17
+   }
+  ],
+  "requirements": [
+   {
+    "name": "레벨",
+    "values": [
+     [
+      "68",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 62
+   },
+   {
+    "name": "힘",
+    "values": [
+     [
+      "62",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 63
+   },
+   {
+    "name": "민첩",
+    "values": [
+     [
+      "85",
+      0
+     ]
+    ],
+    "displayMode": 1,
+    "type": 64
+   }
+  ],
+  "enchantMods": [
+   {
+    "description": "불타는 화살 피해 40% 증가"
+   }
+  ],
+  "implicitMods": [
+   {
+    "description": "스킬의 마나 점유 효율 11% 증가"
+   },
+   {
+    "description": "공격의 마나 소모 25% 감소"
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "방어도 +138",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "회피 +142",
+    "flags": {
+     "fractured": true
+    }
+   },
+   {
+    "description": "주문 피해 억제 확률 +14%"
+   },
+   {
+    "description": "생명력 최대치 +138"
+   },
+   {
+    "description": "냉기 저항 +47%"
+   },
+   {
+    "description": "카오스 저항 +16%"
+   },
+   {
+    "description": "장착된 투사체 젬 레벨 +1",
+    "flags": {
+     "crafted": true
+    }
+   },
+   {
+    "description": "투사체가 대상을 추가 관통",
+    "flags": {
+     "crafted": true
+    }
+   }
+  ]
+ }
+}
