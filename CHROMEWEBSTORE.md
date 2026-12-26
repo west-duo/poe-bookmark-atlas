@@ -124,4 +124,4 @@
 - [x] 아이콘 16/48/128 이 실파일로 존재하고 규격이 맞다
 - [ ] 스크린샷 1280×800 (또는 640×400) 최소 1장 — **가이드 투어 변경분 반영 필요**
 - [x] 패키지는 `npm run build` 산출물인 `dist/` 만 압축한다 — 루트의 `.git/`·`node_modules/`·`CHROMEWEBSTORE.md` 는 구조상 포함되지 않는다(실측 확인)
-- [ ] 만든 zip 을 `npx ext-dev-reload check <zip>` 으로 확인했다 — 개발용 빌드(`npm run build:dev`)가 섞이면 실패한다
+- [ ] 만든 zip 을 `npx --no ext-dev-reload check <zip>` 으로 확인했다 — 개발용 빌드(`npm run build:dev`)가 섞이면 실패한다
