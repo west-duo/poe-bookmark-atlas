@@ -333,6 +333,9 @@ function pobEnsureStyle() {
   st.id = 'ba-pob-style'
   st.textContent = `
   .ba-pob-wrap { display: block; text-align: center; margin-top: 6px; }
+  /* 행에 마우스를 올리면 거래소가 왼쪽 아래(가로 8~76px · 바닥에서 38px)에 작은 버튼을 띄운다. 열이 330px 보다 좁으면
+     우리 버튼과 겹치므로 그때만 아래를 비운다 — 패딩의 % 는 열 너비라 창 크기를 바꿔도 따라간다. */
+  .left > .ba-pob-wrap { padding-bottom: clamp(0px, (330px - 100%) * 999, 32px); }
   /* PoB 버튼 + 찜(★)을 한 덩어리로 — 기존 배치 로직(3단 폴백)이 이 그룹 하나만 옮기면 되게 한다 */
   .ba-row-btns { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
   .ba-watch-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
@@ -1329,7 +1332,7 @@ function injectPobButtons() {
       ko.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); koreanCopy(item, ko) })
       group.append(ko)
     }
-    // 1순위: 아이템 이미지 컬럼(.iconContainer) 맨 아래 — 자연 흐름이라 겹칠 일이 없고, 이미지 로딩
+    // 1순위: 아이템 이미지(.iconContainer)를 품은 왼쪽 열(.left) 맨 아래 — 자연 흐름이라 겹칠 일이 없고, 이미지 로딩
     // 타이밍과 무관하며, poe1 세로로 긴 무기 이미지에서 버튼이 늘어지는 문제(높이 매칭)도 없다.
     //
     // ⚠ 2026-08-25까지는 이 컬럼을 **상태 배지의 텍스트**(`/인증/`)로 찾았다. 그런데 그 배지
@@ -1344,14 +1347,18 @@ function injectPobButtons() {
     //     <div class="iconContainer">
     //       <div class="icon"><img …></div>
     //       <div class="verifiedStatus">인증 완료</div>   ← 문구가 바뀌는 자리
-    //       <div class="ba-pob-wrap">…우리 버튼…</div>    ← 여기에 붙인다
+    // ⚠ .iconContainer 안에 붙이지 않는다(2026-12-26 실측): 폭이 **그림 크기**(2칸 갑옷 95px)라 버튼 셋이 세 줄로 쌓인다.
+    //   그 바깥의 .left 는 행의 25%(220~380px)라 한 줄에 들어간다.
     const rr = row.getBoundingClientRect()
     const iconCol = row.querySelector('.iconContainer')
     if (iconCol) {
       const wrap = document.createElement('div')
       wrap.className = 'ba-pob-wrap'
       wrap.appendChild(group)
-      iconCol.appendChild(wrap)
+      // 배지 글이 보이는 행은 그만큼 그림 칸 아래로 넘친다 — 넘친 만큼 내려 겹치지 않게 한다
+      const over = iconCol.getBoundingClientRect().bottom - iconCol.parentElement.getBoundingClientRect().bottom
+      if (over > 0) wrap.style.marginTop = Math.round(over + 6) + 'px'
+      ;(iconCol.closest('.left') || iconCol).appendChild(wrap)
     } else {
       // 2순위: 아이템 이미지 오른쪽(자연 높이) — 행 왼쪽 40% 안의 img 실측. 로딩 전(0폭)이면 다음 패스로.
       const leftImgs = [...row.querySelectorAll('img')].filter((im) => im.getBoundingClientRect().left - rr.left < rr.width * 0.4)
