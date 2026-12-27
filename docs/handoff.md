@@ -1,5 +1,5 @@
 ---
-timestamp: 2026-12-26 (Asia/Seoul)
+timestamp: 2026-12-28 (Asia/Seoul)
 project: poe-bookmark-atlas
 ---
 
@@ -7,14 +7,18 @@ project: poe-bookmark-atlas
 
 POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확장 (Vite + @crxjs/vite-plugin). 우측 도킹 Shadow DOM 패널. 제작 브랜드: 서미누기.
 
-## 확장 스스로 새로고침 — 개발용 빌드 (2026-12-26)
+## 확장 스스로 새로고침 — 개발용 빌드 (2026-12-28)
 
 고친 빌드를 화면에서 보려고 `chrome://extensions` 새로고침을 사람이 누르던 단계를 없앴다. 도구는 모든 확장이 함께 쓰는 [`west-duo/ext-dev-reload`](https://github.com/west-duo/ext-dev-reload)(공개 저장소, 태그로 가져온다).
+
+개발 의존성을 [v0.1.1](https://github.com/west-duo/ext-dev-reload/tree/v0.1.1)로 올렸다. 도구 PR 3의 병합 커밋 `a601cd7`과 태그·잠금 파일이 일치한다. `npm ci`로 설치한 실행 파일과 주입 파일 6개도 태그 원본과 대조했다. 브라우저 전용 스킴과 일부 국제화 도메인은 브라우저마다 주소 판정이 다를 수 있다.
 
 1. `npm run build:dev` — 평소 빌드 뒤 `dist` 에 개발용 파일을 덧붙인다. 끝에 「빌드」 값과 아래 코드를 찍는다.
 2. 거래소 탭에서 `document.dispatchEvent(new Event('dev-reload:bookmark-atlas'))` — 새로고침만 볼 때는 조건이 없는 검색 첫 화면을 연다. 조건이 담긴 주소는 열자마자 거래소에 검색을 보낸다(전역 §36).
 3. 탭을 **새로 연 뒤** `document.documentElement.getAttribute('data-dev-reload-bookmark-atlas')` 가 1의 「빌드」 값과 같은지 본다. 값이 없으면 개발용 빌드가 아니거나 스토어 설치본이다.
 
+- **새 탭에서 새 「빌드」 값을 볼 때까지 신호를 보낸 탭은 닫거나 새로고침하지 않는다.** 신호가 확장에 닿기 전에 탭이 사라지면 `reloading` 으로 보였어도 새로고침되지 않는다(윈도우의 크로미움·엣지에서 확인).
+- `build:dev` 가 「크롬이 거절할 빌드」로 멈추면 적힌 것을 고쳐 다시 빌드한다. 콘텐츠 스크립트의 글자(UTF-8), 주소 패턴, `version` 을 본다. 그대로 새로고침했다면 확장이 꺼져 신호로는 살릴 수 없었다. 다른 이유로 꺼졌으면 고친 뒤 `chrome://extensions` 에서 사람이 새로고침을 한 번 누른다.
 - **처음 한 번은 사람이 새로고침해야 한다** — 신호를 받는 코드가 그때 처음 올라간다. 개발자 모드는 켜 둔다(꺼져 있으면 크롬이 새로고침 때 확장을 끈다).
 - 작업 폴더의 빌드를 지금 올라와 있는 폴더로 보내기: `npm run build && npx --no ext-dev-reload apply dist --name bookmark-atlas --out <올라와 있는 폴더>`. 그 폴더가 이미 개발용 빌드일 때만 덮어쓴다. 메인 `dist` 는 사용자가 실제로 쓰는 확장이라 바꾸기 전에 묻는다.
 - **스토어용은 `npm run build` 그대로다.** 빌드 끝에 `ext-dev-reload check dist` 가 개발용 흔적을 찾으면 실패한다. `build:dev` 뒤의 `dist` 로 zip 을 만들지 않도록, 만든 zip 도 `npx --no ext-dev-reload check deploy/<zip>` 으로 본다. `--no` 는 설치돼 있지 않을 때 npm 에서 같은 이름의 다른 패키지를 받지 않게 한다.
@@ -23,6 +27,13 @@ POE2 거래소(poe.kakaogames.com) 북마크·히스토리 관리 Chrome MV3 확
 - 확인(임시 크로미움, 거래소 주소는 빈 페이지로 대신): 스토어 zip 1.2.2 를 싣고 1.2.3 빌드로 바꾼 뒤 신호를 보내면 1.2.3 이 된다. 신호 전에는 1.2.2 그대로다.
 - 확인(실제 크롬, 2026-12-26): 사람이 한 번 새로고침한 뒤 `build:dev` 를 다시 돌렸다. 신호 전에 연 탭은 옛 빌드, 신호 뒤에 연 탭은 새 빌드였고, 오래된 탭에 보낸 신호는 `stale` 로 표시됐다.
 - **Claude in Chrome 으로 신호를 보내면 그 호출이 `Cannot access a chrome-extension:// URL of different extension` 오류로 끝난다.** 새로 연 탭에서 처음 보낸 신호라면 전달된 것이다. 새 탭을 열어 값을 본다. 신호를 보낸 탭은 그 도구로 더 읽지 못하고 다음 신호도 전달하지 못하므로, 신호는 매번 새로 연 탭에서 보낸다. 새 탭의 값이 그대로면 그 새 탭에서 다시 보낸다.
+
+### 가끔 실패하던 패널 테스트 (2026-12-28)
+
+- `headCompact`에서 `whatsNewSeen: '99.0.0'`은 「새로워진 기능」 안내를 끄지 못했다. 본 버전이 `WHATS_NEW_VERSION`과 같아야 꺼진다. 앞 패널이 1.2초 뒤 안내를 띄우면서 뒤 패널의 배치 저장값을 덮었다.
+- 두 패널을 차례로 띄우고 뒤 패널에서 간결 모드를 켠 뒤 1.3초 후 확인했다. 이전 값은 `localStorage.baPanelLayout.headCompact`가 `true`에서 `false`로 바뀌었고 수정판은 `true`를 유지했다. `chrome.storage.local.uiHeadCompact`는 양쪽 모두 `true`였다. `commandKeysPanel`은 같은 준비 값을 사용했지만 실패 자체는 재현하지 못했다.
+- 고침: `WHATS_NEW_VERSION` 을 `panel.js` 맨 위에서 내보내고 테스트가 그 값을 가져다 쓴다. `settingsTour` 도 같은 문제라 함께 고쳤다. 패널을 띄우는 테스트를 새로 쓸 때도 이 값을 쓴다. 화면 동작은 바뀌지 않는다.
+- 전체 85개 파일 1,271건과 `npm run build`, `npm run build:dev`가 통과했다. 임시 크로미움 151에서 거래소 대신 빈 페이지를 띄우고 같은 1.2.3 빌드에 서로 다른 시각을 찍어 확인했다. 패널이 열렸고 신호 전에는 이전 시각을 유지하다가 신호 뒤 새 탭에서 개발 빌드 시각으로 바뀌었다. 이전 탭에서는 `stale`이 표시됐다. 실제 거래소 검색은 하지 않았다.
 
 ## 1.2.3 릴리즈 준비 (2026-12-26)
 

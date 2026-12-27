@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.0.0",
-    "@west-duo/ext-dev-reload": "github:west-duo/ext-dev-reload#v0.1.0",
+    "@west-duo/ext-dev-reload": "github:west-duo/ext-dev-reload#v0.1.1",
     "jsdom": "^29.1.1",
     "vite": "^5.4.0",
     "vitest": "^2.1.0"
