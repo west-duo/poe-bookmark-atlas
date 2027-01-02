@@ -852,7 +852,7 @@ export async function removeWatch(id) {
 }
 
 /**
- * 재조회 결과 반영. results = [{ id, alive, price? }] — **확인한 항목만** 넘긴다.
+ * 재조회 결과 반영. results = [{ id, alive, price?, options? }] — **확인한 항목만** 넘긴다.
  * 목록에 있어도 results에 없으면 건드리지 않는다(다른 거래소 매물은 여기서 확인할 수 없으므로,
  * 확인 못 한 것을 'sold'로 떨어뜨리면 거짓말이 된다).
  * 찜한 시점 가격(price)은 보존하고 현재가는 lastPrice에 따로 담는다 — 변동을 보여주려면 둘 다 필요하다.
@@ -863,6 +863,8 @@ export async function applyWatchStatus(results, now = Date.now()) {
   await writeWatch(all.map((w) => {
     const r = byId.get(w.id)
     if (!r) return w
-    return { ...w, status: r.alive ? 'alive' : 'sold', checkedAt: now, ...(r.price ? { lastPrice: r.price } : {}) }
+    // 옵션이 없던 옛 찜은 첫 성공 때 채운다. 판매된 뒤에도 처음 저장한 옵션은 보존한다.
+    return { ...w, status: r.alive ? 'alive' : 'sold', checkedAt: now, ...(r.price ? { lastPrice: r.price } : {}),
+      ...(!w.options && r.alive && r.options ? { options: r.options } : {}) }
   }))
 }
