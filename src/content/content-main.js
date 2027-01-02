@@ -340,6 +340,7 @@ function pobEnsureStyle() {
   .left > .ba-pob-wrap { padding-bottom: clamp(0px, (330px - 100%) * 999, 32px); }
   /* PoB 버튼 + 찜(★)을 한 덩어리로 — 기존 배치 로직(3단 폴백)이 이 그룹 하나만 옮기면 되게 한다 */
   .ba-row-btns { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .row.ba-watch-target { outline: 3px solid #fbbf24; outline-offset: -3px; }
   .ba-watch-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
     width: 30px; height: 30px; padding: 0; cursor: pointer; font-family: inherit; font-size: 14px; line-height: 1;
     color: #b9adf1; background: rgba(167, 139, 250, 0.10); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px);
@@ -1162,6 +1163,7 @@ function pobEnsureStyle() {
 let curIcon = null // 기본 화폐(카오스/엑잘) CDN 이미지 URL — 로드 전엔 칩이 텍스트 단위로 폴백
 let divIcon = null // 신성한 오브 CDN 이미지 URL — 역방향 환산 칩용
 let curNames = null // { 화폐id: 한글명 } — 로드 전엔 큐레이션 4종만 환산
+const currencyImages = new Map()
 let curStaticTried = false
 // ⚠ **약속(promise)을 들고 있다가 돌려준다.** 종전엔 fire-and-forget 이라, 같은 fetch 핸들러에서
 //   곧바로 계산하는 가격 스냅샷이 curNames 를 못 보고 지나가는 경합이 있었다 — 페이지를 열고 **첫
@@ -1177,6 +1179,9 @@ function ensureCurrencyStatic() {
     .then((s) => {
       const cur = (s.result || []).find((g) => g.id === 'Currency')
       const entries = cur?.entries || []
+      for (const entry of entries) {
+        if (entry?.id && entry.image?.startsWith('/')) currencyImages.set(entry.id, 'https://web.poecdn.com' + entry.image)
+      }
       const names = {}
       for (const e of entries) if (e && e.id && typeof e.text === 'string' && e.text) names[e.id] = e.text
       if (Object.keys(names).length) curNames = names
@@ -1285,6 +1290,7 @@ function makeWatchButton(id, item) {
           icon: item.icon || null, seller: pobSellers.get(id) || '', price: pobPrices.get(id) || null,
           rarity: rarityOfItem(item), // 카드 이름 테두리 색(고유·비고유)
           options: watchOptions(item),
+          currencyImage: currencyImages.get(pobPrices.get(id)?.currency),
           sourceUrl: location.href, // 죽으면 이 검색을 다시 연다 — 아이템→조건 역추출을 만들지 않기 위함
         })
         if (r.ok) setState(true)
@@ -1309,7 +1315,7 @@ function injectPobButtons() {
   let injected = 0, misses = 0, chips = 0
   for (const row of rows) {
     const id = row.getAttribute('data-id')
-    if (watchFocus && id === watchFocus && location.pathname === watchPath) {
+    if (watchFocus && id === watchFocus && location.pathname === watchPath && row.getClientRects().length) {
       watchFocus = null
       focusWatch(row)
     }

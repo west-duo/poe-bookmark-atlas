@@ -13,8 +13,7 @@ import { findNearDuplicate, formatStatText, optionText } from '../../lib/searchP
 import { searchHashFromUrl, isSelfContainedSearchId } from '../../lib/tradeSearch.js'
 import { shouldOpenNewTab, hasOpenModifier } from '../../lib/openTarget.js'
 import { leagueDisplayName } from '../../lib/leagueMap.js'
-import divineIcon from '../../icons/divine.png'
-import exaltedIcon from '../../icons/exalted.png'
+import { divineUrl, exaltedUrl, watchPrice } from './watchPrice.js'
 import analystIcon from '../../icons/mascot-analyst.webp'
 import researcherIcon from '../../icons/mascot-researcher.webp'
 import { nextDelay, retryAfterMs, waitSeconds } from '../../lib/tradeRate.js'
@@ -28,8 +27,6 @@ import { MULTI_TIP, MULTI_HINT_HTML } from '../multiHint.js'
 
 // content script(ISOLATED)에선 번들 에셋을 확장 URL로 해석해야 함.
 // import 값은 '/assets/..'(호스트 페이지 기준 절대경로)라 그대로 쓰면 poe.kakaogames.com/assets/.. → 404.
-const divineUrl = chrome.runtime.getURL(divineIcon)
-const exaltedUrl = chrome.runtime.getURL(exaltedIcon)
 // 마스코트(시세/동향 버튼·빈 상태) — panel.js도 재사용하도록 export
 export const analystUrl = chrome.runtime.getURL(analystIcon)
 export const researcherUrl = chrome.runtime.getURL(researcherIcon)
@@ -696,9 +693,9 @@ function watchRowHtml(w) {
   const st = w.status === 'sold' ? { cls: 'sold', text: '판매됨' }
     : w.checkedAt ? { cls: 'alive', text: '있음' }
     : { cls: 'unknown', text: '미확인' } // 확인한 적 없음을 숨기지 않는다
-  const p = (v) => (v ? `${v.amount} ${v.currency}` : '')
+  const p = (v) => v ? watchPrice(w, v).outerHTML : ''
   const moved = w.lastPrice && w.price && (w.lastPrice.amount !== w.price.amount || w.lastPrice.currency !== w.price.currency)
-  const meta = [w.seller && `판매자 ${w.seller}`, p(w.price) + (moved ? ` → ${p(w.lastPrice)}` : '')].filter(Boolean).join(' · ')
+  const meta = [w.seller && `판매자 ${escapeHtml(w.seller)}`, p(w.price) + (moved ? ` → ${p(w.lastPrice)}` : '')].filter(Boolean).join(' · ')
   const other = here ? '' : `<span class="ba-wbadge ba-wbadge--other" data-tip="다른 거래소의 매물이라 여기서는 상태를 확인할 수 없어요">다른 거래소</span>`
   // 아이템 이미지 — 북마크 카드와 같은 .ba-thumb 재사용. 허용 CDN 외 URL은 렌더하지 않는다(기존 규칙).
   const thumb = w.icon && isAllowedIconUrl(w.icon) ? `<img class="ba-thumb" src="${escapeHtml(w.icon)}" alt="" loading="lazy" />` : ''
@@ -706,7 +703,7 @@ function watchRowHtml(w) {
   const saved = w.savedAt ? `<span class="ba-wwhen" data-tip="찜한 시점">${icon('clock', 10)}${ago(w.savedAt)}</span>` : ''
   return `<div class="ba-wrow" data-id="${escapeHtml(w.id)}" data-url="${encodeURIComponent(w.sourceUrl || '')}">
     <span class="ba-wtop">${thumb}<span class="ba-wname"${w.rarity === 'unique' || w.rarity === 'nonunique' ? ` data-rarity="${w.rarity}"` : ''}>${escapeHtml(w.name || w.baseType || '(이름 없음)')}</span><span class="ba-wbadge ba-wbadge--${st.cls}">${st.text}</span>${other}</span>
-    <span class="ba-wmeta">${escapeHtml(meta)}</span>
+    <span class="ba-wmeta">${meta}</span>
     <span class="ba-wacts">${saved}
       ${w.options ? '<button class="ba-wopen ba-woptions">옵션 보기</button>' : ''}
       ${here ? `<button class="ba-wcheck ba-wprimary" data-tip="이 매물 하나만 조회해 현재 가격과 옵션을 확인해요">${icon('search', 11)}이 매물 찾기</button>` : ''}

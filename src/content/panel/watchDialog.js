@@ -1,11 +1,11 @@
 import { isSafeListingId } from '../../lib/enListing.js'
 import { watchSellerQuery } from '../../lib/watchItem.js'
+import { watchPrice } from './watchPrice.js'
 
 export function focusWatch(row) {
   row.scrollIntoView({ block: 'center' })
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    row.animate([{ outline: '3px solid #fbbf24' }, { outline: '3px solid transparent' }], 3600)
-  }
+  row.classList.add('ba-watch-target')
+  setTimeout(() => row.classList.remove('ba-watch-target'), 3000)
 }
 
 // 검색 결과의 거래 버튼은 거래소에서만 사용한다. 같은 판매자의 다른 매물과 섞이지 않게
@@ -30,7 +30,7 @@ export function showWatchDialog(root, w, result, ui, openUrl) {
   if (w.baseType && w.baseType !== name) add('div', 'ba-wbase', w.baseType)
   const price = live ? result.price : w.price
   const meta = add('div', 'ba-winfo', w.seller ? '판매자 ' + w.seller : '')
-  if (price) add('strong', '', (live ? '현재 ' : '찜할 때 ') + price.amount + ' ' + price.currency, meta)
+  if (price) add('strong', '', live ? '현재 ' : '찜할 때 ', meta).appendChild(watchPrice(w, price))
   if (live && !result.options && options) add('div', 'ba-wbase', '이전에 저장한 옵션입니다.')
   const body = add('div', 'ba-wstats', '')
   body.tabIndex = 0
@@ -47,11 +47,14 @@ export function showWatchDialog(root, w, result, ui, openUrl) {
   })
   if (live && isSafeListingId(w.listingId)) {
     const query = watchSellerQuery(w)
-    const row = document.querySelector('.row[data-id="' + w.listingId + '"]')
-    if (row?.getClientRects().length) {
+    // 검색 결과가 바뀌면 거래소가 같은 DOM 행을 다른 매물에 재사용할 수 있다.
+    const currentRow = () => [...document.querySelectorAll('.row[data-id="' + w.listingId + '"]')]
+      .find((row) => row.getClientRects().length)
+    if (currentRow()) {
       add('button', 'ba-wopen ba-wprimary', '매물로 이동', actions).onclick = () => {
         dialog.close()
-        if (row.isConnected) focusWatch(row)
+        const row = currentRow()
+        if (row) focusWatch(row)
         else ui.toast('검색 결과가 바뀌었어요. 매물을 다시 찾아 주세요.')
       }
     } else if (query && w.league && ui.migrateSearch) {

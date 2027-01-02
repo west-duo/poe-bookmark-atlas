@@ -37,6 +37,6 @@ export function watchResult(w, data) {
   if (!Array.isArray(rows) || rows.length > 1) throw new Error('잘못된 매물 응답')
   const hit = rows[0]
   if (hit == null) return { alive: false }
-  if (!hit.listing || (hit.id != null && hit.id !== w.listingId)) throw new Error('매물 불일치')
+  if (!hit.listing || !hit.id || hit.id !== w.listingId) throw new Error('매물 불일치')
   return { alive: true, price: hit.listing.price, options: watchOptions(hit.item) }
 }

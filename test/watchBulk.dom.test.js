@@ -54,7 +54,7 @@ beforeEach(() => {
   fetchCalls = []
   globalThis.fetch = vi.fn(async (url) => {
     fetchCalls.push(String(url))
-    return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: [{ listing: { price: { amount: 7, currency: 'divine' } } }] }) }
+    return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: [{ id: url.split('/').at(-1), listing: { price: { amount: 7, currency: 'divine' } } }] }) }
   })
 })
 afterEach(() => { document.body.innerHTML = '' })
@@ -174,7 +174,7 @@ describe('돌리기', () => {
     globalThis.fetch = vi.fn(async (url) => {
       fetchCalls.push(String(url))
       const sold = String(url).includes('LB')
-      return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: sold ? [null] : [{ listing: { price: { amount: 7, currency: 'divine' } } }] }) }
+      return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: sold ? [null] : [{ id: url.split('/').at(-1), listing: { price: { amount: 7, currency: 'divine' } } }] }) }
     })
     await addWatch(watch({ listingId: 'A' }))
     await addWatch(watch({ listingId: 'B' }))
@@ -229,7 +229,7 @@ describe('돌리기', () => {
     globalThis.fetch = vi.fn(async (url) => {
       fetchCalls.push(String(url))
       if (fetchCalls.length === 2) throw new Error('offline')
-      return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: [{ listing: {} }] }) }
+      return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: [{ id: url.split('/').at(-1), listing: {} }] }) }
     })
     for (const id of ['A', 'B', 'C']) await addWatch(watch({ listingId: id }))
     const list = await render()
@@ -247,7 +247,7 @@ describe('돌리기', () => {
     globalThis.fetch = vi.fn(async (url) => {
       fetchCalls.push(String(url))
       if (fetchCalls.length === 2) return { ok: false, status: 429, headers: headers({ 'retry-after': '9' }) }
-      return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: [{ listing: {} }] }) }
+      return { ok: true, status: 200, headers: headers(OK_HEADERS), json: async () => ({ result: [{ id: url.split('/').at(-1), listing: {} }] }) }
     })
     for (const id of ['A', 'B', 'C', 'D']) await addWatch(watch({ listingId: id }))
     const list = await render()

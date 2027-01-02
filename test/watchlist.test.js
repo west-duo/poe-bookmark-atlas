@@ -43,6 +43,7 @@ describe('찜한 매물 옵션과 단건 조회', () => {
 
   it('다른 ID나 깨진 응답을 판매 완료로 판단하지 않는다', () => {
     expect(() => watchResult(w(), { result: [{ id: 'L2', listing: {} }] })).toThrow()
+    expect(() => watchResult(w(), { result: [{ listing: {} }] })).toThrow()
     expect(() => watchResult(w(), { error: '실패' })).toThrow()
     expect(watchResult(w(), { result: [] })).toEqual({ alive: false })
   })
