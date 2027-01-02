@@ -1045,7 +1045,9 @@
 .ba-head { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 16px 16px 0; border-bottom: none; }
 .ba-brand { display: flex; align-items: center; gap: 10px; }
 .ba-brand-logo { width: 28px; height: 28px; border-radius: 8px; flex: none; box-shadow: 0 0 16px rgba(167,139,250,.3); }
-.ba-brand-tx { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+/* 제목 옆에 공간이 부족하면 버전만 다음 줄로 내린다. */
+.ba-brand-tx { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; line-height: 1.15; min-width: 0; }
+.ba-brand-version { font-size: 11.5px; font-weight: 600; color: var(--ba-violet-2); white-space: nowrap; }
 /* nowrap + 말줄임 — 제품 이름이 'POE 북 / 마크 아 / 틀라스' 처럼 쪼개지는 것보다 잘리는 게 낫다.
    최악 폰트(system-ui·Malgun)에서는 **기본폭 384px 에서도** 2줄이 된다(하네스 실측: 필요 136 / 가용 127).
    아래 807행 주석의 "아이콘 과밀로 타이틀을 줄바꿈" 이 폰트에 따라 아직 남아 있던 것. */

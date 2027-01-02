@@ -94,13 +94,14 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
   style.textContent = css
   root.appendChild(style)
 
+  const version = chrome.runtime.getManifest().version
   const wrap = document.createElement('div')
   wrap.innerHTML = `
     <div class="ba-root" id="ba-root">
       <div class="ba-head">
         <div class="ba-brand">
           <img class="ba-brand-logo" src="${logoUrl}" alt="" />
-          <span class="ba-brand-tx"><b>POE 북마크 아틀라스</b></span>
+          <span class="ba-brand-tx"><b>POE 북마크 아틀라스</b> <span class="ba-brand-version">v${version}</span></span>
           <span class="ba-kbd-wrap">
             <button type="button" class="ba-kbd-chip" aria-label="단축키 안내" aria-expanded="false">${icon('keyboard', 15)}</button>
             <div class="ba-kbd-pop">
@@ -1971,10 +1972,9 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
   // 그래서 라벨이 '더 이상 안 보기' 가 아니라 '이번엔 넘기기' 다(영구 중단으로 읽히면 안 된다).
   ;(async () => {
     const UPDATE_SEEN_KEY = 'updateNotesSeen'
-    const v = chrome.runtime.getManifest().version
     let seen = null
     try { seen = (await chrome.storage.local.get(UPDATE_SEEN_KEY))[UPDATE_SEEN_KEY] ?? null } catch (_) { return }
-    if (!hasUnseen(seen, v)) return
+    if (!hasUnseen(seen, version)) return
     // 공용 토스트가 아니라 전용 컴포넌트를 쓴다 — 이 알림만 크기·글린트가 다르고,
     // 시간이 지나도 사라지지 않는다(둘 중 하나를 누를 때까지 남는다).
     const up = $('ba-upnote')
@@ -1983,7 +1983,7 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     const glint = document.createElement('span'); glint.className = 'ba-upnote-glint'
     const tx = document.createElement('span'); tx.className = 'ba-upnote-tx'
     tx.append('새 버전 ')
-    const vEl = document.createElement('b'); vEl.className = 'ba-upnote-v'; vEl.textContent = `v${v}`
+    const vEl = document.createElement('b'); vEl.className = 'ba-upnote-v'; vEl.textContent = `v${version}`
     tx.append(vEl, ' — 무엇이 바뀌었는지 확인해 보세요.')
     const btns = document.createElement('span'); btns.className = 'ba-upnote-btns'
     const mk = (cls, label, onClick) => {
@@ -1995,7 +1995,7 @@ export function mountPanel({ game, league, getLeagueMap, getCurrentSearch, migra
     btns.append(
       // 창을 열면 update.js 가 본 것으로 기록한다. 창이 안 열렸으면 다시 알리는 편이 맞다.
       mk('ba-upnote-go', '노트 보기', () => { Promise.resolve(chrome.runtime.sendMessage({ type: 'ba-open-update' })).catch(() => {}) }),
-      mk('ba-upnote-skip', '이번엔 넘기기', () => { try { chrome.storage.local.set({ [UPDATE_SEEN_KEY]: v }) } catch (_) {} }),
+      mk('ba-upnote-skip', '이번엔 넘기기', () => { try { chrome.storage.local.set({ [UPDATE_SEEN_KEY]: version }) } catch (_) {} }),
     )
     up.append(glint, tx, btns)
     up.hidden = false
