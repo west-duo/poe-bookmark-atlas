@@ -23,7 +23,7 @@ const AUGMENTED = new Set([1, 4, 5, 6, 7])
 const valueText = (v) => clean(v && v[0]) + (v && AUGMENTED.has(v[1]) ? ' (augmented)' : '')
 
 /** 속성 한 칸 → 복사 글 한 줄. 값이 없는 칸(「갑옷」·「지팡이」 같은 종류 이름표)은 종류 줄과 겹쳐 뺀다. */
-function propertyLine(p) {
+export function propertyLine(p) {
   const name = clean(p && p.name)
   const values = (p && p.values) || []
   // 「{1}초 동안 {0} 생명력 회복」처럼 이름에 값 자리가 있는 것 — 번호대로 끼운다

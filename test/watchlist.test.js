@@ -2,6 +2,7 @@
 // 찜한 매물(watchlist) — 검색 조건 북마크와 달리 **개별 매물**을 저장한다.
 // 매물은 팔리면 사라지므로 저장 자체보다 '아직 있나'를 답하는 게 기능의 값어치다.
 import { describe, it, expect, beforeEach } from 'vitest'
+import { watchOptions, watchResult, watchSellerQuery } from '../src/lib/watchItem.js'
 import { listWatched, addWatch, removeWatch, isWatched, applyWatchStatus, WATCH_CAP } from '../src/store/store.js'
 
 beforeEach(() => globalThis.__resetChromeMock())
@@ -14,6 +15,37 @@ const w = (over = {}) => ({
   price: { amount: 10, currency: 'divine' },
   sourceUrl: 'https://poe.kakaogames.com/trade2/search/poe2/Standard/abc',
   ...over,
+})
+
+describe('찜한 매물 옵션과 단건 조회', () => {
+  it('판매자 계정과 베이스가 있어야 검색하고 가격 변동은 허용한다', () => {
+    expect(watchSellerQuery(w({ seller: '' }))).toBeNull()
+    expect(watchSellerQuery(w({ baseType: '' }))).toBeNull()
+    expect(watchSellerQuery(w()).query).toMatchObject({
+      type: '무궁한 주얼', filters: { trade_filters: { filters: { account: { input: 'seller#1234' } } } },
+    })
+  })
+
+  it('거래소 태그와 여러 줄 옵션을 읽고 거래용 정보는 담지 않는다', () => {
+    const options = watchOptions({ ilvl: 81, implicitMods: ['잔여 사용 횟수 10회'],
+      explicitMods: [{ description: '[Life|생명력] 최대치 +70\n화염 저항 +12%' }], note: '비공개' })
+    expect(options).toBe('아이템 레벨 81\n\n잔여 사용 횟수 10회\n\n생명력 최대치 +70\n화염 저항 +12%')
+  })
+
+  it('옛 찜은 한 번만 보완하고 가격 변경과 판매 뒤에도 옵션이 남는다', async () => {
+    const { rec } = await addWatch(w())
+    const result = watchResult(rec, { result: [{ id: 'L1', item: { explicitMods: ['저항 +12%'] }, listing: {} }] })
+    await applyWatchStatus([{ id: rec.id, ...result }])
+    await applyWatchStatus([{ id: rec.id, alive: true, options: '변경', price: { amount: 8, currency: 'divine' } }])
+    await applyWatchStatus([{ id: rec.id, ...watchResult(rec, { result: [null] }) }])
+    expect((await listWatched())[0]).toMatchObject({ status: 'sold', options: '저항 +12%', lastPrice: { amount: 8 } })
+  })
+
+  it('다른 ID나 깨진 응답을 판매 완료로 판단하지 않는다', () => {
+    expect(() => watchResult(w(), { result: [{ id: 'L2', listing: {} }] })).toThrow()
+    expect(() => watchResult(w(), { error: '실패' })).toThrow()
+    expect(watchResult(w(), { result: [] })).toEqual({ alive: false })
+  })
 })
 
 describe('watchlist — 저장·중복·스코프', () => {

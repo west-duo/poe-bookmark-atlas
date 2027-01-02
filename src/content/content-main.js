@@ -22,6 +22,8 @@ import { initFuzzyPrefix } from './fuzzyPrefix.js'
 import { initPriceDefault } from './price-default.js'
 import { buildPobText } from '../lib/pobExport.js'
 import { buildKoreanItemText, koreanItemClass } from '../lib/itemTextKo.js'
+import { watchOptions } from '../lib/watchItem.js'
+import { focusWatch } from './panel/watchDialog.js'
 import { attachTierChips, rowStatId, rowTierStatId } from './tier-chip.js'
 import { bindPageTip } from './page-tip.js'
 import { readLiveTypeFilters } from './typeFilterDom.js'
@@ -1282,6 +1284,7 @@ function makeWatchButton(id, item) {
           name: item.name || item.typeLine || '', baseType: item.baseType || item.typeLine || '',
           icon: item.icon || null, seller: pobSellers.get(id) || '', price: pobPrices.get(id) || null,
           rarity: rarityOfItem(item), // 카드 이름 테두리 색(고유·비고유)
+          options: watchOptions(item),
           sourceUrl: location.href, // 죽으면 이 검색을 다시 연다 — 아이템→조건 역추출을 만들지 않기 위함
         })
         if (r.ok) setState(true)
@@ -1294,6 +1297,10 @@ function makeWatchButton(id, item) {
   return star
 }
 
+// 판매자 검색에 같은 유형의 매물이 여러 개 있어도 찜한 ID만 한 번 짚어 준다.
+const watchTarget = location.hash.slice('#ba-watch='.length)
+let watchFocus = location.hash.startsWith('#ba-watch=') && isSafeListingId(watchTarget) ? watchTarget : null
+const watchPath = location.pathname
 let pobMissLogged = false
 function injectPobButtons() {
   pobEnsureStyle()
@@ -1302,6 +1309,10 @@ function injectPobButtons() {
   let injected = 0, misses = 0, chips = 0
   for (const row of rows) {
     const id = row.getAttribute('data-id')
+    if (watchFocus && id === watchFocus && location.pathname === watchPath) {
+      watchFocus = null
+      focusWatch(row)
+    }
     const item = pobItems.get(id)
     if (!item) { misses++; continue }
     if (injectExrChip(row, id)) chips++ // 환산 칩은 버튼과 독립 주입(환율이 늦게 와도 다음 패스에서 붙음)

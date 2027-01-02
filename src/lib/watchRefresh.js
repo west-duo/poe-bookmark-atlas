@@ -173,7 +173,8 @@ export async function runBulkWatchCheck(o) {
 
     if (!res || !res.ok) { stopped = 'error'; break }
 
-    results.push({ id: item.id, alive: !!res.alive, ...(res.price ? { price: res.price } : {}) })
+    results.push({ id: item.id, alive: !!res.alive, ...(res.price ? { price: res.price } : {}),
+      ...(res.options ? { options: res.options } : {}) })
     onProgress({ done: results.length, total: items.length })
   }
 

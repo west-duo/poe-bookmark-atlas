@@ -19,6 +19,8 @@ import analystIcon from '../../icons/mascot-analyst.webp'
 import researcherIcon from '../../icons/mascot-researcher.webp'
 import { nextDelay, retryAfterMs, waitSeconds } from '../../lib/tradeRate.js'
 import { runBulkWatchCheck, watchNudge, NUDGE_SNOOZE_MS } from '../../lib/watchRefresh.js'
+import { watchResult } from '../../lib/watchItem.js'
+import { showWatchDialog } from './watchDialog.js'
 import { rarityOfQuery } from '../../lib/searchRarity.js'
 import { SECTIONS, SECTION_LABEL, DEFAULT_SEC_ORDER, normalizeSecOrder } from '../../lib/secOrder.js'
 import { fuzzyAlternatives, createFuzzyScorer } from '../../lib/fuzzySearch.js'
@@ -705,7 +707,12 @@ function watchRowHtml(w) {
   return `<div class="ba-wrow" data-id="${escapeHtml(w.id)}" data-url="${encodeURIComponent(w.sourceUrl || '')}">
     <span class="ba-wtop">${thumb}<span class="ba-wname"${w.rarity === 'unique' || w.rarity === 'nonunique' ? ` data-rarity="${w.rarity}"` : ''}>${escapeHtml(w.name || w.baseType || '(이름 없음)')}</span><span class="ba-wbadge ba-wbadge--${st.cls}">${st.text}</span>${other}</span>
     <span class="ba-wmeta">${escapeHtml(meta)}</span>
-    <span class="ba-wacts">${saved}${here ? `<button class="ba-wcheck" data-tip="이 매물이 아직 있는지, 가격이 바뀌었는지 확인해요">${icon('refresh', 11)}확인</button>` : ''}<button class="ba-wopen" data-tip="이 매물을 찾았던 검색을 다시 열어요">${icon('search', 11)}다시 검색</button><button class="ba-wdel" data-tip="찜 해제">${icon('x', 11)}</button></span>
+    <span class="ba-wacts">${saved}
+      ${w.options ? '<button class="ba-wopen ba-woptions">옵션 보기</button>' : ''}
+      ${here ? `<button class="ba-wcheck ba-wprimary" data-tip="이 매물 하나만 조회해 현재 가격과 옵션을 확인해요">${icon('search', 11)}이 매물 찾기</button>` : ''}
+      <button class="ba-wopen ba-wsource" data-tip="찜할 때 사용한 검색 조건으로 전체 결과를 다시 열어요">원래 검색</button>
+      <button class="ba-wdel" aria-label="찜 해제" data-tip="찜 해제">${icon('x', 11)}</button>
+    </span>
   </div>`
 }
 
@@ -806,17 +813,20 @@ const snoozeWatchNudge = () => {
   try { chrome.storage.local.set({ uiWatchNudgeSnooze: watchNudgeSnoozeUntil }) } catch (_) {}
 }
 
-async function checkOneWatch(btn, row, ui, toast) {
+let singleWatchRunning = false
+async function checkOneWatch(btn, row, root, ui, toast) {
   // 일괄이 도는 중이면 개별 요청을 끼워 넣지 않는다 — 같은 창구를 둘이 동시에 쓰면 간격 계산이 어긋난다.
   if (bulkWatchRunning) { toast('전체 확인이 도는 중이에요. 끝나면 눌러 주세요.'); return }
   const w = (await listWatched(ui.game)).find((x) => x.id === row.dataset.id)
-  if (!w) return
+  if (!w || w.origin !== location.host) return
+  if (singleWatchRunning || bulkWatchRunning) { toast('확인 중인 매물이 있어요. 잠시 기다려 주세요.'); return }
 
   const gate = nextDelay(watchGate.lastAt, Date.now(), watchGate.blockedUntil)
   // 막혀 있으면 말없이 기다리지 않고 알린다 — 10초를 멈춰 있으면 고장으로 읽고, 재시도하면 더 길어진다.
   if (gate.blocked) { toast(`거래소 요청 제한 — ${waitSeconds(gate.wait)}초 뒤에 다시 눌러 주세요.`); return }
 
   const orig = btn.innerHTML
+  singleWatchRunning = true
   btn.disabled = true
   btn.textContent = '확인 중…'
   try {
@@ -829,14 +839,15 @@ async function checkOneWatch(btn, row, ui, toast) {
       return
     }
     if (!res.ok) { toast('상태를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return }
-    const hit = (((await res.json()) || {}).result || [])[0]
-    const price = (hit && hit.listing && hit.listing.price) || undefined
-    await applyWatchStatus([{ id: w.id, alive: !!hit, price }])
-    toast(hit ? '아직 있어요.' : '판매된 것 같아요.')
+    const result = watchResult(w, await res.json())
+    await applyWatchStatus([{ id: w.id, ...result }])
     document.dispatchEvent(new CustomEvent('ba:records-changed')) // 배지·가격 갱신
+    if (root.isConnected && !root.querySelector('.ba-wdialog[open]')) {
+      showWatchDialog(root, w, result, ui, (url, e) => openTradeUrl(url, toast, e))
+    }
   } catch (_) {
     toast('상태를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
-  } finally { btn.disabled = false; btn.innerHTML = orig }
+  } finally { singleWatchRunning = false; btn.disabled = false; btn.innerHTML = orig }
 }
 
 // ── 찜 일괄 확인 ────────────────────────────────────────────────────────
@@ -860,6 +871,7 @@ async function checkAllWatches(btn, ui, toast) {
     return
   }
   const items = checkableWatches(await listWatched(ui.game))
+  if (singleWatchRunning || bulkWatchRunning) { toast('매물을 확인 중이에요. 잠시 기다려 주세요.'); return }
   if (!items.length) { toast('여기서 확인할 수 있는 찜이 없어요.'); return }
 
   bulkWatchRunning = true
@@ -880,10 +892,9 @@ async function checkAllWatches(btn, ui, toast) {
       fetchOne: async (w) => {
         const res = await fetch(watchFetchPath(ui.game) + encodeURIComponent(w.listingId))
         if (!res.ok) return { ok: false, status: res.status, headers: res.headers }
-        const hit = (((await res.json()) || {}).result || [])[0]
         return {
           ok: true, status: res.status, headers: res.headers,
-          alive: !!hit, price: (hit && hit.listing && hit.listing.price) || undefined,
+          ...watchResult(w, await res.json()),
         }
       },
     })
@@ -1092,7 +1103,7 @@ export async function renderList(listEl, root, ui = {}) {
 
   listEl.innerHTML = html
   watchWrap(listEl)
-  bindAll(listEl, ui, { lg, currentLeague })
+  bindAll(listEl, ui, { lg, currentLeague, watched })
   applyFilters(listEl) // 재렌더 후 현재 검색어로 필터 재적용
   if (focusGripId) { // 키보드 재정렬 후 포커스 복원 (연속 이동 가능)
     const g = listEl.querySelector(`.ba-grip[data-id="${CSS.escape(focusGripId)}"]`)
@@ -1194,10 +1205,16 @@ function bindBulkBar(listEl, bar, ui, toast) {
 }
 
 function bindAll(listEl, ui, ctx) {
+  const root = listEl.closest('.ba-root')
   const toast = ui.toast || (() => {})
 
   // ── 찜한 매물 — 다시 검색 / 해제 / 상태 확인 ──
-  listEl.querySelectorAll('.ba-wopen').forEach((b) => b.addEventListener('click', (e) => {
+  listEl.querySelectorAll('.ba-woptions').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const w = ctx.watched.find((item) => item.id === b.closest('.ba-wrow').dataset.id)
+    if (w) showWatchDialog(root, w, null, ui)
+  }))
+  listEl.querySelectorAll('.ba-wsource').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation()
     openTradeUrl(decodeURIComponent(b.closest('.ba-wrow').dataset.url || ''), toast, e)
   }))
@@ -1207,7 +1224,7 @@ function bindAll(listEl, ui, ctx) {
     document.dispatchEvent(new CustomEvent('ba:records-changed'))
   }))
   listEl.querySelectorAll('.ba-wcheck').forEach((b) => b.addEventListener('click', (e) => {
-    e.stopPropagation(); checkOneWatch(b, b.closest('.ba-wrow'), ui, toast)
+    e.stopPropagation(); checkOneWatch(b, b.closest('.ba-wrow'), root, ui, toast)
   }))
   const bulkBtn = listEl.querySelector('.ba-wcheck-all')
   if (bulkBtn) bulkBtn.addEventListener('click', (e) => {
